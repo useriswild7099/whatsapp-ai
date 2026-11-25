@@ -197,12 +197,13 @@ class ChatInsightsHandler(BaseHTTPRequestHandler):
         df = preprocessor.preprocess(payload.get("text", ""))
         target_user = payload.get("target_user", "")
         relationship = payload.get("relationship", "Friend")
+        ai_config = payload.get("ai_config") or {}
 
         clean = helper._filter_clean_messages(target_user, df)
         samples = [f"{r['user']}: {r['message']}" for _, r in clean.tail(50).iterrows()]
         stats = helper.behavioral_metrics(target_user, df) if hasattr(helper, "behavioral_metrics") else {}
 
-        result = ai_engine.generate_deep_profile(target_user, relationship, stats, samples)
+        result = ai_engine.generate_deep_profile(target_user, relationship, stats, samples, ai_config=ai_config)
         self._send_json(result)
 
     def _handle_reply(self, payload):
@@ -211,17 +212,19 @@ class ChatInsightsHandler(BaseHTTPRequestHandler):
         target_user = payload.get("target_user", "")
         relationship = payload.get("relationship", "Friend")
         goal = payload.get("goal", "")
+        ai_config = payload.get("ai_config") or {}
 
         clean = df[df["user"] != "group_notification"].tail(20)
         recent = [f"{r['user']}: {r['message']}" for _, r in clean.iterrows()]
 
-        result = ai_engine.generate_next_replies(my_name, target_user, relationship, recent, goal)
+        result = ai_engine.generate_next_replies(my_name, target_user, relationship, recent, goal, ai_config=ai_config)
         self._send_json(result)
 
     def _handle_summarize(self, payload):
         df = preprocessor.preprocess(payload.get("text", ""))
         selected_user = payload.get("user", "Overall")
         focus = payload.get("focus", "").strip()
+        ai_config = payload.get("ai_config") or {}
 
         clean = helper._filter_clean_messages(selected_user, df)
         formatted = [
@@ -229,7 +232,7 @@ class ChatInsightsHandler(BaseHTTPRequestHandler):
             for _, r in clean.iterrows()
         ]
 
-        result = ai_engine.summarize_full_chat(formatted, focus_topic=focus)
+        result = ai_engine.summarize_full_chat(formatted, focus_topic=focus, ai_config=ai_config)
         self._send_json(result)
 
     def log_message(self, format, *args):
