@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Chat Insights</title>
+<style>
+  :root {
+    --bg-base: #f5f5f7;
+    --bg-elevated: #ffffff;
+    --bg-grouped: #f5f5f7;
+    --bg-fill: rgba(120, 120, 128, 0.12);
+    --bg-fill-hover: rgba(120, 120, 128, 0.18);
+    --glass-bg: rgba(245, 245, 247, 0.74);
+    --label-primary: #1d1d1f;
+    --label-secondary: #6e6e73;
+    --label-tertiary: #86868b;
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --accent-tint: rgba(0, 113, 227, 0.10);
+    --separator: rgba(60, 60, 67, 0.12);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 6px 20px rgba(0, 0, 0, 0.025);
+    --thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04);
+    --radius-card: 20px;
+    --radius-control: 10px;
+    --spring: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  [data-theme="dark"] {
+    --bg-base: #000000;
+    --bg-elevated: #1c1c1e;
+    --bg-grouped: #2c2c2e;
+    --bg-fill: rgba(120, 120, 128, 0.24);
+    --bg-fill-hover: rgba(120, 120, 128, 0.32);
+    --glass-bg: rgba(28, 28, 30, 0.74);
+    --label-primary: #f5f5f7;
+    --label-secondary: #98989d;
+    --label-tertiary: #6e6e73;
+    --accent: #0a84ff;
+    --accent-hover: #409cff;
+    --accent-tint: rgba(10, 132, 255, 0.16);
+    --separator: rgba(84, 84, 88, 0.36);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", sans-serif;
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.022em;
+    background-color: var(--bg-base);
+    color: var(--label-primary);
+    transition: background-color 0.25s var(--spring), color 0.25s var(--spring);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* -------------------------------------------------------------------------
+     FUNCTIONAL LAYER: LIQUID GLASS FLOATING HEADER
+  ------------------------------------------------------------------------- */
+  .glass-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--glass-bg);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    padding: calc(12px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+    transition: box-shadow 0.25s ease;
+  }
+
+  .glass-bar.scrolled {
+    box-shadow: 0 0.5px 0 var(--separator), 0 8px 24px -12px rgba(0, 0, 0, 0.12);
+  }
+
+  .bar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-title {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    color: var(--label-primary);
+    text-decoration: none;
+  }
+
+  .brand-pill {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--label-secondary);
+    background: var(--bg-fill);
+    padding: 3px 10px;
+    border-radius: 9999px;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* iOS / macOS Segmented Control with Sliding Spring Thumb */
+  .segmented {
+    position: relative;
+    display: inline-flex;
+    background: var(--bg-fill);
+    padding: 3px;
+    border-radius: var(--radius-control);
+    min-height: 36px;
+  }
+
+  .seg-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    background: var(--bg-elevated);
+    border-radius: 7px;
+    box-shadow: var(--thumb-shadow);
+    transition: transform 0.28s var(--spring), width 0.28s var(--spring);
+    pointer-events: none;
+  }
+
+  .seg-btn {
+    position: relative;
+    z-index: 1;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--label-secondary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    padding: 6px 16px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .seg-btn.active {
+    color: var(--label-primary);
+    font-weight: 600;
+  }
+
+  .controls-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .mac-select {
+    appearance: none;
+    background: var(--bg-fill);
+    border: none;
+    border-radius: var(--radius-control);
+    color: var(--label-primary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    height: 36px;
+    padding: 0 32px 0 12px;
+    cursor: pointer;
+    max-width: 190px;
+    transition: background 0.15s ease;
+  }
+
+  .mac-select:hover {
+    background: var(--bg-fill-hover);
+  }
+
+  .select-chevron {
+    position: absolute;
+    right: 10px;
+    pointer-events: none;
+    color: var(--label-secondary);
+  }
+
+  .icon-btn {
+    appearance: none;
+    border: none;
+    background: var(--bg-fill);
+    color: var(--label-primary);
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .icon-btn:hover { background: var(--bg-fill-hover); }
+  .icon-btn:active { transform: scale(0.95); }
+
+  .primary-btn {
+    appearance: none;
+    border: none;
+    background: var(--accent);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .primary-btn:hover { background: var(--accent-hover); }
+  .primary-btn:active { transform: scale(0.97); }
+
+  /* -------------------------------------------------------------------------
+     CONTENT LAYER: MAIN STAGE & CARDS
+  ------------------------------------------------------------------------- */
+  .stage {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px max(20px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }
+
+  .page-header {
+    margin-bottom: 24px;
+  }
+
+  .page-title {
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--label-primary);
+  }
+
+  .page-subtitle {
+    font-size: 15px;
+    color: var(--label-secondary);
+    letter-spacing: -0.016em;
+    margin-top: 4px;
+  }
+
+  /* Onboarding View */
+  .onboarding {
+    background: var(--bg-elevated);
+    border-radius: 24px;
+    padding: 40px;
+    max-width: 600px;
+    margin: 24px auto 0;
+    box-shadow: var(--card-shadow);
+  }
+
+  .onboarding-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--accent-tint);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .onboarding h1 {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.022em;
+    margin-bottom: 10px;
+  }
+
+  .onboarding p {
+    font-size: 17px;
+    color: var(--label-secondary);
+    margin-bottom: 24px;
+  }
+
+  .onboarding-cta {
+    height: 44px;
+    padding: 0 22px;
+    font-size: 15px;
+    margin-bottom: 24px;
+  }
+
+  .onboarding-note {
+    background: var(--bg-grouped);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: var(--label-secondary);
+  }
+
+  .onboarding-note strong {
+    color: var(--label-primary);
+    font-weight: 600;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .card {
+    background: var(--bg-elevated);
+    border-radius: var(--radius-card);
+    padding: 24px;
+    box-shadow: var(--card-shadow);
+    transition: background-color 0.25s var(--spring);
+  }
+
+  .kpi-card {
+    padding: 20px 22px;
+  }
+
+  .kpi-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--label-secondary);
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+  }
+
+  .kpi-value {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 6px;
+  }
+
+  .kpi-detail {
+    font-size: 13px;
+    color: var(--label-secondary);
+    letter-spacing: -0.008em;
+  }
+
+  /* Asymmetric Content Rows */
+  .row-2-1 {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .row-1-1 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.018em;
+  }
+
+  .card-sub {
+    font-size: 14px;
+    color: var(--label-secondary);
+    letter-spacing: -0.01em;
+    margin-top: 2px;
+    margin-bottom: 18px;
+  }
+
+  /* View Panels */
+  .view-panel { display: none; }
+  .view-panel.active { display: block; animation: fadeIn 0.22s var(--spring); }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Custom SVG Area Chart */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 250px;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: var(--label-primary);
+    color: var(--bg-elevated);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    padding: 6px 10px;
+    border-radius: 8px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -115%);
+    transition: opacity 0.12s ease;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  }
+
+  /* Vertical Bar Chart */
+  .vbars {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 220px;
+    padding-top: 24px;
+  }
+
+  .vbar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .vbar-val {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-secondary);
+    margin-bottom: 6px;
+  }
+
+  .vbar-fill {
+    width: 100%;
+    max-width: 44px;
+    background: var(--accent);
+    border-radius: 7px 7px 3px 3px;
+    min-height: 6px;
+    transition: height 0.35s var(--spring), opacity 0.15s ease;
+  }
+
+  .vbar-col:hover .vbar-fill { opacity: 0.82; }
+
+  .vbar-lbl {
+    font-size: 12px;
+    color: var(--label-secondary);
+    margin-top: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* Horizontal Ranked List */
+  .rank-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rank-row {
+    padding: 11px 0;
+    border-bottom: 0.5px solid var(--separator);
+  }
+
+  .rank-row:first-child { padding-top: 0; }
+  .rank-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .rank-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .rank-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--label-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rank-num {
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-secondary);
+    flex-shrink: 0;
+  }
+
+  .rank-track {
+    width: 100%;
+    height: 6px;
+    background: var(--bg-fill);
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+
+  .rank-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 9999px;
+    transition: width 0.35s var(--spring);
+  }
+
+  /* 7x24 Activity Matrix */
+  .matrix-scroll {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .matrix-grid {
+    display: grid;
+    grid-template-columns: 54px repeat(24, minmax(24px, 1fr));
+    gap: 4px;
+    align-items: center;
+    min-width: 680px;
+  }
+
+  .matrix-head {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-tertiary);
+    text-align: center;
+    padding-bottom: 4px;
+  }
+
+  .matrix-day {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--label-secondary);
+  }
+
+  .matrix-cell {
+    aspect-ratio: 1;
+    border-radius: 5px;
+    background: var(--bg-fill);
+    transition: transform 0.12s ease;
+  }
+
+  .matrix-cell:hover {
+    transform: scale(1.18);
+    outline: 1.5px solid var(--label-primary);
+  }
+
+  /* WordCloud Image */
+  .wc-img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 12px;
+  }
+
+  /* Emoji Grid */
+  .emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+  }
+
+  .emoji-chip {
+    background: var(--bg-grouped);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .emoji-glyph { font-size: 24px; line-height: 1; }
+  .emoji-count {
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--label-secondary);
+  }
+
+  /* Search & Transcript List */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 16px;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--label-secondary);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 44px;
+    background: var(--bg-grouped);
+    border: none;
+    border-radius: 12px;
+    padding: 0 16px 0 40px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--label-primary);
+  }
+
+  .msg-list {
+    max-height: 520px;
+    overflow-y: auto;
+  }
+
+  .msg-row {
+    padding: 12px 0;
+    border-bottom: 0.5px solid var(--separator);
+  }
+
+  .msg-row:last-child { border-bottom: none; }
+
+  .msg-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+
+  .msg-sender { font-weight: 600; color: var(--label-primary); }
+  .msg-time { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+  .msg-body { font-size: 15px; color: var(--label-primary); word-break: break-word; }
+
+  .hidden { display: none !important; }
+
+  /* Apple-Style Skeleton Shimmer */
+  .skeleton-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .skeleton-card {
+    background: var(--bg-grouped);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: rgba(120, 120, 128, 0.14);
+    border-radius: 6px;
+  }
+
+  [data-theme="dark"] .skeleton {
+    background: rgba(120, 120, 128, 0.24);
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 100%
+    );
+    animation: appleShimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  [data-theme="dark"] .skeleton::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.10) 50%,
+      transparent 100%
+    );
+  }
+
+  .sk-pill  { height: 10px; width: 28%; border-radius: 9999px; }
+  .sk-line  { height: 13px; width: 100%; }
+  .sk-med   { height: 13px; width: 76%; }
+  .sk-short { height: 13px; width: 52%; }
+
+  @keyframes appleShimmer {
+    100% { transform: translateX(100%); }
+  }
+
+  /* AI Copilot Form Controls & Output Cards */
+  .copilot-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .copilot-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--label-secondary);
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .copilot-select,
+  .copilot-input {
+    width: 100%;
+    height: 40px;
+    background: var(--bg-grouped);
+    border: none;
+    border-radius: var(--radius-control);
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--label-primary);
+  }
+
+  .copilot-block {
+    background: var(--bg-grouped);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 10px;
+  }
+
+  .copilot-block-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--label-secondary);
+    margin-bottom: 6px;
+  }
+
+  .copilot-block p,
+  .copilot-block li {
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--label-primary);
+  }
+
+  .copilot-block ul {
+    padding-left: 18px;
+    margin: 0;
+  }
+
+  .reply-card {
+    background: var(--bg-grouped);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .reply-tone {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  .reply-text {
+    font-size: 15px;
+    color: var(--label-primary);
+    line-height: 1.4;
+  }
+
+  .copy-btn {
+    appearance: none;
+    border: none;
+    background: var(--bg-elevated);
+    color: var(--label-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 9999px;
+    cursor: pointer;
+    box-shadow: var(--thumb-shadow);
+    flex-shrink: 0;
+    transition: transform 0.12s ease;
+  }
+
+  .copy-btn:active { transform: scale(0.95); }
+
+  .spinner-note {
+    font-size: 14px;
+    color: var(--label-secondary);
+    padding: 14px 0;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-bar { background: var(--bg-base); backdrop-filter: none; }
+  }
+
+  @media (prefers-contrast: more) {
+    .card, .onboarding { border: 1px solid var(--label-primary); }
+    .label-secondary, .page-subtitle, .card-sub, .kpi-label, .kpi-detail { color: var(--label-primary); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, .seg-thumb, .view-panel { transition: none !important; animation: none !important; }
+    .skeleton::after { animation: none !important; }
+  }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .row-2-1, .row-1-1, .copilot-row { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 540px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .page-title { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<input type="file" id="fileInput" accept=".txt" class="hidden" />
+
+<!-- FUNCTIONAL LAYER: LIQUID GLASS TOP BAR -->
+<header class="glass-bar" id="glassBar">
+  <div class="bar-inner">
+    <div class="brand-group">
+      <a href="/" class="brand-title">Chat Insights</a>
+      <span class="brand-pill hidden" id="filePill"></span>
+    </div>
+
+    <nav class="segmented hidden" id="segControl" role="tablist" aria-label="Sections">
+      <div class="seg-thumb" id="segThumb"></div>
+      <button class="seg-btn active" data-view="overview" role="tab" aria-selected="true">Overview</button>
+      <button class="seg-btn" data-view="activity" role="tab" aria-selected="false">Activity</button>
+      <button class="seg-btn" data-view="vocabulary" role="tab" aria-selected="false">Vocabulary</button>
+      <button class="seg-btn" data-view="messages" role="tab" aria-selected="false">Messages</button>
+      <button class="seg-btn" data-view="copilot" role="tab" aria-selected="false">AI Copilot</button>
+    </nav>
+
+    <div class="controls-group">
+      <div class="select-wrap hidden" id="userSelectWrap">
+        <select class="mac-select" id="userSelect" aria-label="Filter by participant"></select>
+        <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+
+      <button class="icon-btn" id="themeToggle" aria-label="Toggle appearance" title="Toggle appearance">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+
+      <button class="primary-btn" id="openFileBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span id="openBtnLabel">Open Chat</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- CONTENT LAYER -->
+<main class="stage">
+
+  <!-- ONBOARDING STATE -->
+  <section class="onboarding" id="onboardingView">
+    <div class="onboarding-badge">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </div>
+    <h1>Analyze a WhatsApp Conversation</h1>
+    <p>Explore daily message rhythm, active hours, contributor share, and recurring vocabulary from an exported chat transcript.</p>
+    <button class="primary-btn onboarding-cta" id="heroOpenBtn">Choose Chat File</button>
+    <div class="onboarding-note">
+      <strong>How to export:</strong> Open any chat in WhatsApp, tap the menu, choose <strong>More &rarr; Export chat &rarr; Without media</strong>, and select the <code>.txt</code> file.
+    </div>
+  </section>
+
+  <!-- DASHBOARD WORKSPACE -->
+  <section id="dashboardView" class="hidden">
+    <div class="page-header">
+      <h1 class="page-title" id="chatHeading">Conversation</h1>
+      <div class="page-subtitle" id="chatSubheading"></div>
+    </div>
+
+    <!-- 4 KPI TILES -->
+    <div class="kpi-grid">
+      <div class="card kpi-card">
+        <div class="kpi-label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Messages
+        </div>
+        <div class="kpi-value" id="kpiMessages">0</div>
+        <div class="kpi-detail" id="kpiMessagesSub">0 per day average</div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--label-secondary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
+          Words
+        </div>
+        <div class="kpi-value" id="kpiWords">0</div>
+        <div class="kpi-detail" id="kpiWordsSub">0 words per message</div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--label-secondary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          Media
+        </div>
+        <div class="kpi-value" id="kpiMedia">0</div>
+        <div class="kpi-detail" id="kpiMediaSub">0% of total traffic</div>
+      </div>
+
+      <div class="card kpi-card">
+        <div class="kpi-label">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--label-secondary)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          Links
+        </div>
+        <div class="kpi-value" id="kpiLinks">0</div>
+        <div class="kpi-detail">Shared URLs</div>
+      </div>
+    </div>
+
+    <!-- VIEW 1: OVERVIEW -->
+    <div class="view-panel active" id="panel-overview">
+      <div class="row-2-1">
+        <div class="card">
+          <div class="card-title">Daily Volume</div>
+          <div class="card-sub">Messages sent per calendar day</div>
+          <div class="chart-wrap" id="dailyChartWrap">
+            <svg class="chart-svg" id="dailySvg"></svg>
+            <div class="chart-tooltip" id="dailyTooltip"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Monthly Totals</div>
+          <div class="card-sub">Aggregate volume by month</div>
+          <div class="vbars" id="monthlyBars"></div>
+        </div>
+      </div>
+
+      <div class="row-1-1" id="contributorsRow">
+        <div class="card">
+          <div class="card-title">Most Active Members</div>
+          <div class="card-sub">Top contributors by message count</div>
+          <div class="rank-list" id="topUsersBars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Share of Conversation</div>
+          <div class="card-sub">Percentage of total group messages</div>
+          <div class="rank-list" id="shareUsersList"></div>
+        </div>
+      </div>
+
+      <div class="card" id="behaviorCard">
+        <div class="card-title">Conversational Dynamics</div>
+        <div class="card-sub">Reply latency, conversation initiations, and engagement signals</div>
+        <div class="kpi-grid" id="behaviorGrid" style="margin-bottom: 0;"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: ACTIVITY -->
+    <div class="view-panel" id="panel-activity">
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-title">Hourly Activity</div>
+        <div class="card-sub">Message density across every hour of the week</div>
+        <div class="matrix-scroll">
+          <div class="matrix-grid" id="activityMatrix"></div>
+        </div>
+      </div>
+
+      <div class="row-1-1">
+        <div class="card">
+          <div class="card-title">Busiest Days</div>
+          <div class="card-sub">Total messages by day of week</div>
+          <div class="vbars" id="dayBars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Busiest Months</div>
+          <div class="card-sub">Total messages by calendar month</div>
+          <div class="vbars" id="monthActivityBars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: VOCABULARY -->
+    <div class="view-panel" id="panel-vocabulary">
+      <div class="row-1-1">
+        <div class="card">
+          <div class="card-title">Frequent Terms</div>
+          <div class="card-sub">Most prominent words excluding common filler</div>
+          <img id="wcImage" class="wc-img hidden" alt="Word cloud" />
+          <div id="wcEmpty" class="card-sub hidden">Not enough text messages to generate a word cloud.</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Top 12 Words</div>
+          <div class="card-sub">Ranked by occurrences</div>
+          <div class="rank-list" id="commonWordsList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Emoji Usage</div>
+        <div class="card-sub">Most frequently sent emojis</div>
+        <div class="emoji-grid" id="emojiGrid"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: MESSAGES -->
+    <div class="view-panel" id="panel-messages">
+      <div class="card">
+        <div class="card-title">Message Archive</div>
+        <div class="card-sub" id="msgCountLabel">Showing recent messages</div>
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" class="search-input" id="searchInput" placeholder="Search keywords, topics, or links" />
+        </div>
+        <div class="msg-list" id="msgList"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 5: AI COPILOT -->
+    <div class="view-panel" id="panel-copilot">
+
+      <!-- FULL-WIDTH CARD: FULL CHAT SUMMARY -->
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-title">Full Chat Summary</div>
+        <div class="card-sub">Summarize the entire conversation from the first message without scrolling</div>
+
+        <div class="copilot-row" style="margin-bottom: 12px;">
+          <div>
+            <label class="field-label" for="summaryFocusInput">Focus Topic (Optional)</label>
+            <input type="text" class="copilot-input" id="summaryFocusInput" placeholder="e.g., Trip plans, exam dates, project deadlines, arguments..." />
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <button class="primary-btn" id="runSummaryBtn" style="width: 100%; justify-content: center; height: 40px;">
+              Summarize Entire Chat
+            </button>
+          </div>
+        </div>
+
+        <div id="summaryResult"></div>
+      </div>
+
+      <div class="row-1-1">
+
+        <!-- CARD A: DEEP INDIVIDUAL PROFILER -->
+        <div class="card">
+          <div class="card-title">Deep Individual Profile</div>
+          <div class="card-sub">Behavioral read, communication style, and friction triggers</div>
+
+          <div class="copilot-form">
+            <div class="copilot-row">
+              <div>
+                <label class="field-label" for="profileTargetSelect">Person to Analyze</label>
+                <select class="copilot-select" id="profileTargetSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="profileRelationSelect">Relationship</label>
+                <select class="copilot-select" id="profileRelationSelect">
+                  <option value="Partner / Crush">Partner / Crush</option>
+                  <option value="Boss / Manager">Boss / Manager</option>
+                  <option value="Colleague / Staff">Colleague / Staff</option>
+                  <option value="Client">Client</option>
+                  <option value="Close Friend" selected>Close Friend</option>
+                </select>
+              </div>
+            </div>
+
+            <button class="primary-btn" id="runProfileBtn" style="justify-content: center; height: 40px;">
+              Analyze Individual
+            </button>
+          </div>
+
+          <div id="profileResult"></div>
+        </div>
+
+        <!-- CARD B: WHAT TO SAY NEXT -->
+        <div class="card">
+          <div class="card-title">What to Say Next</div>
+          <div class="card-sub">Context-aware replies matched to chat language &amp; tone</div>
+
+          <div class="copilot-form">
+            <div class="copilot-row">
+              <div>
+                <label class="field-label" for="replyMeSelect">I Am</label>
+                <select class="copilot-select" id="replyMeSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="replyTargetSelect">Replying To</label>
+                <select class="copilot-select" id="replyTargetSelect"></select>
+              </div>
+            </div>
+
+            <div class="copilot-row">
+              <div>
+                <label class="field-label" for="replyRelationSelect">Relationship</label>
+                <select class="copilot-select" id="replyRelationSelect">
+                  <option value="Partner / Crush">Partner / Crush</option>
+                  <option value="Boss / Manager">Boss / Manager</option>
+                  <option value="Colleague / Staff">Colleague / Staff</option>
+                  <option value="Client">Client</option>
+                  <option value="Close Friend" selected>Close Friend</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="replyGoalInput">Goal (Optional)</label>
+                <input type="text" class="copilot-input" id="replyGoalInput" placeholder="e.g., Ask for leave, flirt subtly..." />
+              </div>
+            </div>
+
+            <button class="primary-btn" id="runReplyBtn" style="justify-content: center; height: 40px;">
+              Generate Reply Options
+            </button>
+          </div>
+
+          <div id="replyResult"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<script>
+  let rawChatText = "";
+  let currentFileName = "";
+  let allMessages = [];
+
+  const fileInput = document.getElementById("fileInput");
+  const openFileBtn = document.getElementById("openFileBtn");
+  const heroOpenBtn = document.getElementById("heroOpenBtn");
+  const userSelect = document.getElementById("userSelect");
+  const segControl = document.getElementById("segControl");
+  const segThumb = document.getElementById("segThumb");
+  const themeToggle = document.getElementById("themeToggle");
+
+  // Scroll edge effect on Liquid Glass header
+  window.addEventListener("scroll", () => {
+    document.getElementById("glassBar").classList.toggle("scrolled", window.scrollY > 6);
+  }, { passive: true });
+
+  // Light / Dark appearance switch
+  themeToggle.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
+    document.getElementById("themeIcon").innerHTML = isDark
+      ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+      : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  });
+
+  // File triggers
+  openFileBtn.addEventListener("click", () => fileInput.click());
+  heroOpenBtn.addEventListener("click", () => fileInput.click());
+
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    currentFileName = file.name;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      rawChatText = ev.target.result;
+      await analyzeChat("Overall", true);
+    };
+    reader.readAsText(file, "utf-8");
+  });
+
+  userSelect.addEventListener("change", () => {
+    analyzeChat(userSelect.value, false);
+  });
+
+  // Segmented Control Spring Thumb
+  function positionThumb(btn) {
+    if (!btn) return;
+    segThumb.style.width = `${btn.offsetWidth}px`;
+    segThumb.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
+  }
+
+  document.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".seg-btn").forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      positionThumb(btn);
+
+      const view = btn.dataset.view;
+      document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+      document.getElementById(`panel-${view}`).classList.add("active");
+    });
+  });
+
+  window.addEventListener("resize", () => {
+    positionThumb(document.querySelector(".seg-btn.active"));
+  });
+
+  // Fetch Analysis from Python Backend
+  async function analyzeChat(selectedUser, resetUsers) {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: rawChatText, user: selectedUser })
+    });
+    const data = await res.json();
+    if (data.error) {
+      alert("Error parsing chat: " + data.error);
+      return;
+    }
+
+    // Switch from Onboarding to Dashboard
+    document.getElementById("onboardingView").classList.add("hidden");
+    document.getElementById("dashboardView").classList.remove("hidden");
+    segControl.classList.remove("hidden");
+    document.getElementById("userSelectWrap").classList.remove("hidden");
+    document.getElementById("openBtnLabel").textContent = "Replace File";
+
+    const pill = document.getElementById("filePill");
+    pill.textContent = currentFileName;
+    pill.classList.remove("hidden");
+
+    if (resetUsers) {
+      userSelect.innerHTML = data.users
+        .map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`)
+        .join("");
+
+      const individuals = data.users.filter((u) => u !== "Overall");
+      const indOptions = individuals
+        .map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`)
+        .join("");
+      document.getElementById("profileTargetSelect").innerHTML = indOptions;
+      document.getElementById("replyMeSelect").innerHTML = indOptions;
+      document.getElementById("replyTargetSelect").innerHTML = indOptions;
+      if (individuals.length > 1) {
+        document.getElementById("replyTargetSelect").selectedIndex = 1;
+      }
+    }
+
+    positionThumb(document.querySelector(".seg-btn.active"));
+
+    // Header & KPIs
+    const cleanTitle = currentFileName.replace(/\.txt$/i, "").replace(/[_-]+/g, " ");
+    document.getElementById("chatHeading").textContent =
+      cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1);
+    document.getElementById("chatSubheading").textContent =
+      `${data.meta.start_date} – ${data.meta.end_date} · ${data.meta.days} days · ${data.meta.participants} participants`;
+
+    document.getElementById("kpiMessages").textContent = data.stats.messages.toLocaleString();
+    document.getElementById("kpiMessagesSub").textContent = `${data.stats.msg_per_day} per day average`;
+    document.getElementById("kpiWords").textContent = data.stats.words.toLocaleString();
+    document.getElementById("kpiWordsSub").textContent = `${data.stats.avg_words} words per message`;
+    document.getElementById("kpiMedia").textContent = data.stats.media.toLocaleString();
+    document.getElementById("kpiMediaSub").textContent = `${data.stats.media_pct}% of all messages`;
+    document.getElementById("kpiLinks").textContent = data.stats.links.toLocaleString();
+
+    // Render Visualizations
+    renderDailyArea(data.daily);
+    renderVerticalBars("monthlyBars", data.monthly);
+
+    const contribRow = document.getElementById("contributorsRow");
+    if (selectedUser === "Overall" && data.busy_users.length > 0) {
+      contribRow.classList.remove("hidden");
+      renderRankList("topUsersBars", data.busy_users.map((u) => ({ label: u.name, value: u.count, suffix: "" })));
+      renderRankList("shareUsersList", data.share_users.map((u) => ({ label: u.name, value: u.percent, suffix: "%" })));
+    } else {
+      contribRow.classList.add("hidden");
+    }
+
+    // Behavioral Dynamics Cards
+    const bGrid = document.getElementById("behaviorGrid");
+    if (data.behavior && selectedUser !== "Overall") {
+      bGrid.innerHTML = `
+        <div class="copilot-block"><div class="copilot-block-title">Median Reply</div><p><strong>${data.behavior.median_reply_mins} mins</strong></p></div>
+        <div class="copilot-block"><div class="copilot-block-title">Convo Starters</div><p><strong>${data.behavior.initiations}</strong> times</p></div>
+        <div class="copilot-block"><div class="copilot-block-title">Double Texts</div><p><strong>${data.behavior.double_texts}</strong> follow-ups</p></div>
+        <div class="copilot-block"><div class="copilot-block-title">Question Ratio</div><p><strong>${data.behavior.question_pct}%</strong> curiosity</p></div>
+      `;
+    } else if (data.behavior && data.behavior.median_reply_mins) {
+      const entries = Object.entries(data.behavior.median_reply_mins)
+        .slice(0, 4)
+        .map(([name, mins]) => `
+          <div class="copilot-block">
+            <div class="copilot-block-title">${escapeHtml(name)}</div>
+            <p><strong>${mins}m</strong> reply · <strong>${data.behavior.initiations[name] || 0}</strong> starts</p>
+          </div>
+        `).join("");
+      bGrid.innerHTML = entries || '<div class="card-sub">No behavioral data available.</div>';
+    }
+
+    renderMatrix("activityMatrix", data.heatmap);
+    renderVerticalBars("dayBars", data.busy_days);
+    renderVerticalBars("monthActivityBars", data.busy_months);
+
+    // WordCloud & Common Words
+    const wcImg = document.getElementById("wcImage");
+    const wcEmpty = document.getElementById("wcEmpty");
+    if (data.wordcloud_b64) {
+      wcImg.src = `data:image/png;base64,${data.wordcloud_b64}`;
+      wcImg.classList.remove("hidden");
+      wcEmpty.classList.add("hidden");
+    } else {
+      wcImg.classList.add("hidden");
+      wcEmpty.classList.remove("hidden");
+    }
+
+    renderRankList("commonWordsList", data.common_words.map((w) => ({ label: w.word, value: w.count, suffix: "" })));
+    renderEmojis("emojiGrid", data.emojis);
+
+    allMessages = data.messages;
+    renderMessages("");
+  }
+
+  function renderDailyArea(points) {
+    const svg = document.getElementById("dailySvg");
+    const tooltip = document.getElementById("dailyTooltip");
+    const wrap = document.getElementById("dailyChartWrap");
+    if (!points || points.length === 0) {
+      svg.innerHTML = "";
+      return;
+    }
+
+    const w = 720, h = 230, padL = 8, padR = 8, padT = 16, padB = 26;
+    const maxVal = Math.max(...points.map((p) => p.count), 1);
+    const stepX = points.length > 1 ? (w - padL - padR) / (points.length - 1) : 0;
+
+    const coords = points.map((p, i) => ({
+      x: points.length > 1 ? padL + i * stepX : w / 2,
+      y: padT + (h - padT - padB) * (1 - p.count / maxVal),
+      date: p.date,
+      count: p.count
+    }));
+
+    const lineD = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(" ");
+    const areaD = `${lineD} L ${coords[coords.length - 1].x.toFixed(1)} ${h - padB} L ${coords[0].x.toFixed(1)} ${h - padB} Z`;
+
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="var(--separator)" stroke-width="1" />
+      <path d="${areaD}" fill="url(#areaGrad)" />
+      <path d="${lineD}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      <line id="scrubLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="var(--label-tertiary)" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
+      <circle id="scrubDot" cx="0" cy="0" r="4.5" fill="var(--accent)" stroke="var(--bg-elevated)" stroke-width="2" opacity="0" />
+      <text x="${padL}" y="${h - 6}" fill="var(--label-secondary)" font-size="11">${points[0].date}</text>
+      <text x="${w - padR}" y="${h - 6}" fill="var(--label-secondary)" font-size="11" text-anchor="end">${points[points.length - 1].date}</text>
+    `;
+
+    const scrubLine = svg.getElementById("scrubLine");
+    const scrubDot = svg.getElementById("scrubDot");
+
+    wrap.onmousemove = (e) => {
+      const rect = wrap.getBoundingClientRect();
+      const relX = ((e.clientX - rect.left) / rect.width) * w;
+      let nearest = coords[0];
+      let minDist = Infinity;
+      for (const c of coords) {
+        const d = Math.abs(c.x - relX);
+        if (d < minDist) { minDist = d; nearest = c; }
+      }
+      scrubLine.setAttribute("x1", nearest.x);
+      scrubLine.setAttribute("x2", nearest.x);
+      scrubLine.setAttribute("opacity", "1");
+      scrubDot.setAttribute("cx", nearest.x);
+      scrubDot.setAttribute("cy", nearest.y);
+      scrubDot.setAttribute("opacity", "1");
+
+      tooltip.textContent = `${nearest.date} · ${nearest.count} messages`;
+      tooltip.style.left = `${(nearest.x / w) * 100}%`;
+      tooltip.style.top = `${(nearest.y / h) * 100}%`;
+      tooltip.style.opacity = "1";
+    };
+
+    wrap.onmouseleave = () => {
+      scrubLine.setAttribute("opacity", "0");
+      scrubDot.setAttribute("opacity", "0");
+      tooltip.style.opacity = "0";
+    };
+  }
+
+  function renderVerticalBars(containerId, items) {
+    const el = document.getElementById(containerId);
+    if (!items || items.length === 0) {
+      el.innerHTML = '<div class="card-sub">No data available</div>';
+      return;
+    }
+    const maxVal = Math.max(...items.map((i) => i.value), 1);
+    el.innerHTML = items.map((item) => {
+      const pct = Math.max((item.value / maxVal) * 100, 4);
+      return `
+        <div class="vbar-col" title="${escapeHtml(item.label)}: ${item.value}">
+          <div class="vbar-val">${item.value}</div>
+          <div class="vbar-fill" style="height: ${pct}%;"></div>
+          <div class="vbar-lbl">${escapeHtml(item.label)}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderRankList(containerId, items) {
+    const el = document.getElementById(containerId);
+    if (!items || items.length === 0) {
+      el.innerHTML = '<div class="card-sub">No data available</div>';
+      return;
+    }
+    const maxVal = Math.max(...items.map((i) => i.value), 1);
+    el.innerHTML = items.map((item) => {
+      const pct = (item.value / maxVal) * 100;
+      return `
+        <div class="rank-row">
+          <div class="rank-top">
+            <span class="rank-name">${escapeHtml(item.label)}</span>
+            <span class="rank-num">${item.value}${item.suffix}</span>
+          </div>
+          <div class="rank-track"><div class="rank-fill" style="width: ${pct}%;"></div></div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderMatrix(containerId, matrix) {
+    const el = document.getElementById(containerId);
+    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+    const maxVal = Math.max(...matrix.flatMap((r) => r.values), 1);
+
+    let html = '<div></div>' + hours.map((h) => `<div class="matrix-head">${h}</div>`).join("");
+    for (const row of matrix) {
+      html += `<div class="matrix-day">${row.day.slice(0, 3)}</div>`;
+      row.values.forEach((val, idx) => {
+        const ratio = val / maxVal;
+        let style = "";
+        if (val > 0) {
+          const alpha = (0.18 + ratio * 0.82).toFixed(2);
+          style = `style="background: color-mix(in srgb, var(--accent) ${Math.round(alpha * 100)}%, transparent);"`;
+        }
+        html += `<div class="matrix-cell" ${style} title="${row.day} ${hours[idx]}:00 · ${val} messages"></div>`;
+      });
+    }
+    el.innerHTML = html;
+  }
+
+  function renderEmojis(containerId, emojis) {
+    const el = document.getElementById(containerId);
+    if (!emojis || emojis.length === 0) {
+      el.innerHTML = '<div class="card-sub">No emojis detected in this selection.</div>';
+      return;
+    }
+    el.innerHTML = emojis.map((e) => `
+      <div class="emoji-chip">
+        <span class="emoji-glyph">${e.emoji}</span>
+        <span class="emoji-count">${e.count}</span>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    renderMessages(e.target.value.trim().toLowerCase());
+  });
+
+  function renderMessages(query) {
+    const filtered = query
+      ? allMessages.filter((m) => m.message.toLowerCase().includes(query) || m.user.toLowerCase().includes(query))
+      : allMessages;
+
+    const slice = filtered.slice(0, 150);
+    document.getElementById("msgCountLabel").textContent =
+      `Showing ${slice.length} of ${filtered.length.toLocaleString()} messages`;
+
+    document.getElementById("msgList").innerHTML = slice.map((m) => `
+      <div class="msg-row">
+        <div class="msg-meta">
+          <span class="msg-sender">${escapeHtml(m.user)}</span>
+          <span class="msg-time">${escapeHtml(m.date)}</span>
+        </div>
+        <div class="msg-body">${escapeHtml(m.message)}</div>
+      </div>
+    `).join("");
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  // Auto-load chat file if handed off from landing.html
+  window.addEventListener("DOMContentLoaded", async () => {
+    const pendingName = sessionStorage.getItem("pendingChatName");
+    const pendingText = sessionStorage.getItem("pendingChatText");
+    if (pendingName && pendingText) {
+      sessionStorage.removeItem("pendingChatName");
+      sessionStorage.removeItem("pendingChatText");
+      currentFileName = pendingName;
+      rawChatText = pendingText;
+      await analyzeChat("Overall", true);
+    }
+  });
+
+  // Apple-Style Skeleton Loader Helper
+  function renderSkeleton(type) {
+    if (type === "summary") {
+      return `
+        <div class="skeleton-group" aria-busy="true" aria-label="Summarizing chat">
+          <div class="skeleton-card">
+            <div class="skeleton sk-pill"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-med"></div>
+          </div>
+          <div class="copilot-row">
+            <div class="skeleton-card">
+              <div class="skeleton sk-pill"></div>
+              <div class="skeleton sk-med"></div>
+              <div class="skeleton sk-short"></div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton sk-pill"></div>
+              <div class="skeleton sk-med"></div>
+              <div class="skeleton sk-short"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="skeleton-group" aria-busy="true" aria-label="Generating insights">
+        <div class="skeleton-card">
+          <div class="skeleton sk-pill"></div>
+          <div class="skeleton sk-line"></div>
+          <div class="skeleton sk-med"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton sk-pill"></div>
+          <div class="skeleton sk-line"></div>
+          <div class="skeleton sk-short"></div>
+        </div>
+        <div class="skeleton-card">
+          <div class="skeleton sk-pill"></div>
+          <div class="skeleton sk-med"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  // AI Copilot: Full Chat Summary Request
+  document.getElementById("runSummaryBtn").addEventListener("click", async () => {
+    const out = document.getElementById("summaryResult");
+    const focus = document.getElementById("summaryFocusInput").value.trim();
+    const selectedUser = userSelect.value || "Overall";
+    if (!rawChatText) return;
+
+    out.innerHTML = renderSkeleton("summary");
+
+    try {
+      const res = await fetch("/api/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: rawChatText,
+          user: selectedUser,
+          focus
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error);
+
+      const topics = (d.key_topics || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+      const decisions = (d.decisions_and_plans || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+      const pending = (d.unresolved_or_pending || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+
+      out.innerHTML = `
+        <div class="copilot-block">
+          <div class="copilot-block-title">Executive TL;DR</div>
+          <p>${escapeHtml(d.tldr || "")}</p>
+        </div>
+        <div class="copilot-row">
+          <div class="copilot-block">
+            <div class="copilot-block-title">Key Topics Discussed</div>
+            <ul>${topics || "<li>None detected</li>"}</ul>
+          </div>
+          <div class="copilot-block">
+            <div class="copilot-block-title">Decisions, Plans &amp; Dates</div>
+            <ul>${decisions || "<li>None detected</li>"}</ul>
+          </div>
+        </div>
+        ${pending ? `
+        <div class="copilot-block">
+          <div class="copilot-block-title">Pending / Unresolved</div>
+          <ul>${pending}</ul>
+        </div>` : ""}
+      `;
+    } catch (err) {
+      out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  // AI Copilot: Deep Profile Request
+  document.getElementById("runProfileBtn").addEventListener("click", async () => {
+    const out = document.getElementById("profileResult");
+    const targetUser = document.getElementById("profileTargetSelect").value;
+    const relationship = document.getElementById("profileRelationSelect").value;
+    if (!rawChatText || !targetUser) return;
+
+    out.innerHTML = renderSkeleton("cards");
+
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: rawChatText, target_user: targetUser, relationship })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error);
+
+      const greenList = (d.green_flags || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+      const frictionList = (d.friction_triggers || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+
+      out.innerHTML = `
+        <div class="copilot-block">
+          <div class="copilot-block-title">Communication Style</div>
+          <p>${escapeHtml(d.communication_style || "")}</p>
+        </div>
+        <div class="copilot-block">
+          <div class="copilot-block-title">Emotional / Work Alignment</div>
+          <p>${escapeHtml(d.emotional_or_work_vibe || "")}</p>
+        </div>
+        <div class="copilot-block">
+          <div class="copilot-block-title">Strengths &amp; Green Flags</div>
+          <ul>${greenList}</ul>
+        </div>
+        <div class="copilot-block">
+          <div class="copilot-block-title">Friction Triggers</div>
+          <ul>${frictionList}</ul>
+        </div>
+        <div class="copilot-block">
+          <div class="copilot-block-title">How to Communicate Better</div>
+          <p>${escapeHtml(d.how_to_communicate_better || "")}</p>
+        </div>
+      `;
+    } catch (err) {
+      out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  // AI Copilot: What to Say Next Request
+  document.getElementById("runReplyBtn").addEventListener("click", async () => {
+    const out = document.getElementById("replyResult");
+    const myName = document.getElementById("replyMeSelect").value;
+    const targetUser = document.getElementById("replyTargetSelect").value;
+    const relationship = document.getElementById("replyRelationSelect").value;
+    const goal = document.getElementById("replyGoalInput").value.trim();
+    if (!rawChatText || !targetUser) return;
+
+    out.innerHTML = renderSkeleton("cards");
+
+    try {
+      const res = await fetch("/api/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: rawChatText,
+          my_name: myName,
+          target_user: targetUser,
+          relationship,
+          goal
+        })
+      });
+      const d = await res.json();
+      if (d.error) throw new Error(d.error);
+
+      const cards = (d.replies || []).map((r) => `
+        <div class="reply-card">
+          <div>
+            <div class="reply-tone">${escapeHtml(r.tone || "Option")}</div>
+            <div class="reply-text">${escapeHtml(r.text || "")}</div>
+          </div>
+          <button class="copy-btn" data-copy="${escapeHtml(r.text || "")}">Copy</button>
+        </div>
+      `).join("");
+
+      out.innerHTML = `
+        <div class="copilot-block">
+          <div class="copilot-block-title">Detected Style · ${escapeHtml(d.detected_language_style || "Auto")}</div>
+          <p>${escapeHtml(d.context_read || "")}</p>
+        </div>
+        ${cards}
+      `;
+
+      out.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          navigator.clipboard.writeText(btn.dataset.copy);
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+        });
+      });
+    } catch (err) {
+      out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(err.message)}</div>`;
+    }
+  });
+</script>
+</body>
+</html>

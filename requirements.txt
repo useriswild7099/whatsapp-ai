@@ -1,0 +1,6 @@
+pandas
+wordcloud
+emoji
+urlextract
+
+urlextract

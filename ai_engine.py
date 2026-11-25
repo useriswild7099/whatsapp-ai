@@ -1,0 +1,253 @@
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:1.7b")
+OLLAMA_API_KEY = os.environ.get("OLLAMA_API_KEY", "").strip()
+CF_ACCESS_CLIENT_ID = os.environ.get("CF_ACCESS_CLIENT_ID", "").strip()
+CF_ACCESS_CLIENT_SECRET = os.environ.get("CF_ACCESS_CLIENT_SECRET", "").strip()
+OLLAMA_TIMEOUT = int(os.environ.get("OLLAMA_TIMEOUT", "50" if os.environ.get("VERCEL") else "180"))
+MAX_SUMMARY_CHUNKS = int(os.environ.get("MAX_SUMMARY_CHUNKS", "6" if os.environ.get("VERCEL") else "10"))
+
+
+def _ollama_headers(include_json=False):
+    """Builds request headers with browser User-Agent (avoids Cloudflare 1010 blocks) and optional auth."""
+    headers = {"User-Agent": "ChatInsights/1.0"}
+    if include_json:
+        headers["Content-Type"] = "application/json"
+    if OLLAMA_API_KEY:
+        headers["Authorization"] = f"Bearer {OLLAMA_API_KEY}"
+    if CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET:
+        headers["CF-Access-Client-Id"] = CF_ACCESS_CLIENT_ID
+        headers["CF-Access-Client-Secret"] = CF_ACCESS_CLIENT_SECRET
+    return headers
+
+
+def _clean_and_parse_json(raw_text):
+    """Strips reasoning blocks, markdown fences, and common LLM JSON quirks."""
+    cleaned = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL)
+    cleaned = re.sub(r"<think>.*", "", cleaned, flags=re.DOTALL).strip()
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.MULTILINE).strip()
+
+    start = cleaned.find("{")
+    end = cleaned.rfind("}") + 1
+    if start == -1 or end <= start:
+        raise ValueError(f"Ollama did not return valid JSON: {cleaned[:200]}")
+
+    json_str = cleaned[start:end]
+    # Remove trailing commas before closing } or ]
+    json_str = re.sub(r",\s*([}\]])", r"\1", json_str)
+    # Normalize curly quotes that break JSON parsing
+    json_str = (
+        json_str.replace("\u201c", '"')
+        .replace("\u201d", '"')
+        .replace("\u2018", "'")
+        .replace("\u2019", "'")
+    )
+
+    return json.loads(json_str)
+
+
+def _resolve_ollama_model():
+    """Verifies Ollama is running and selects DEFAULT_MODEL or the first installed model."""
+    try:
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/tags", headers=_ollama_headers())
+        with urllib.request.urlopen(req, timeout=8) as res:
+            data = json.loads(res.read().decode("utf-8"))
+            models = [m.get("name", "") for m in data.get("models", [])]
+    except Exception:
+        raise RuntimeError(
+            f"Cannot reach Ollama at {OLLAMA_URL}. Ensure Ollama and your Cloudflare Tunnel are running."
+        )
+
+    if not models:
+        raise RuntimeError(
+            f"No Ollama models installed. Run 'ollama pull {DEFAULT_MODEL}' in your terminal first."
+        )
+
+    if DEFAULT_MODEL in models:
+        return DEFAULT_MODEL
+
+    base_target = DEFAULT_MODEL.split(":")[0]
+    for m in models:
+        if m.startswith(base_target):
+            return m
+
+    return models[0]
+
+
+def ask_ollama(prompt, temperature=0.5):
+    """Sends a local generation request to Ollama with repetition guards and automatic retry."""
+    model = _resolve_ollama_model()
+    last_error = None
+
+    for attempt in range(2):
+        current_prompt = (
+            prompt
+            if attempt == 0
+            else f"{prompt}\n\nIMPORTANT: Return strictly valid JSON only. Escape all double quotes inside strings."
+        )
+
+        payload = json.dumps({
+            "model": model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a precise JSON assistant. Output only valid, compact JSON with no extra commentary.",
+                },
+                {
+                    "role": "user",
+                    "content": current_prompt,
+                },
+            ],
+            "stream": False,
+            "options": {
+                "temperature": temperature if attempt == 0 else 0.35,
+                "repeat_penalty": 1.15 if attempt == 0 else 1.25,
+                "repeat_last_n": 64,
+                "top_p": 0.9,
+                "top_k": 40,
+                "num_ctx": 4096,
+                "num_predict": 600,
+            },
+            "think": False,
+        }).encode("utf-8")
+
+        req = urllib.request.Request(
+            f"{OLLAMA_URL}/api/chat",
+            data=payload,
+            headers=_ollama_headers(include_json=True),
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT) as res:
+                data = json.loads(res.read().decode("utf-8"))
+                raw_content = data.get("message", {}).get("content", "")
+                if not raw_content.strip():
+                    last_error = ValueError("Model returned empty response")
+                    continue
+                return _clean_and_parse_json(raw_content)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="ignore")
+            if "token repeat limit reached" in detail and attempt == 0:
+                last_error = RuntimeError(f"Ollama HTTP {e.code}: {detail}")
+                continue
+            raise RuntimeError(f"Ollama HTTP {e.code}: {detail}")
+        except urllib.error.URLError:
+            raise RuntimeError(
+                f"Cannot connect to Ollama at {OLLAMA_URL}. "
+                "Make sure Ollama and your Cloudflare Tunnel are running."
+            )
+        except (json.JSONDecodeError, ValueError) as e:
+            last_error = e
+            continue
+
+    raise ValueError(f"Model produced malformed JSON after retry: {last_error}")
+
+def generate_deep_profile(target_user, relationship, stats_summary, sample_messages):
+    transcript = "\n".join(sample_messages[-45:])
+    prompt = f"""You are an expert communication analyst.
+Analyze participant "{target_user}" in a WhatsApp chat.
+Relationship context: {relationship}.
+
+Quantitative Telemetry:
+{json.dumps(stats_summary)}
+
+Recent Messages Sample:
+{transcript}
+
+Understand Hinglish, Assaminglish, and English nuances naturally.
+Return ONLY valid JSON with these exact keys:
+{{
+  "communication_style": "2-sentence summary of how they text",
+  "emotional_or_work_vibe": "Current warmth, engagement, or professional alignment",
+  "green_flags": ["point 1", "point 2"],
+  "friction_triggers": ["trigger 1", "trigger 2"],
+  "how_to_communicate_better": "2 concrete tips tailored to this relationship"
+}}"""
+    return ask_ollama(prompt, temperature=0.4)
+
+
+def generate_next_replies(my_name, target_user, relationship, recent_messages, user_goal=""):
+    transcript = "\n".join(recent_messages[-16:])
+    prompt = f"""You are a WhatsApp reply co-pilot for "{my_name}".
+Recipient: "{target_user}" | Relationship: {relationship}.
+Goal: {user_goal or "Keep the conversation natural and effective"}.
+
+LANGUAGE DETECTION & STYLE RULES:
+- Detect the exact language mix in the chat:
+  - Assaminglish (words like: ase, nki, moi, toi, tumi, jaba, hoise, kiba, kene, lage, korisu) -> Reply in natural Assaminglish + English.
+  - Hinglish (words like: kya, bhai, yaar, hai, nahi, kab, chal, scene) -> Reply in natural Hinglish.
+  - English -> Reply in natural English matching their formality.
+- Never invent broken words. Keep replies short (1-2 sentences) like real WhatsApp texts.
+
+Example (Assaminglish):
+Chat: "Oi kal class ase nki? Tumi jaba ne?" | Goal: "Confirm going together"
+Output:
+{{
+  "detected_language_style": "Assaminglish",
+  "context_read": "Asking if there is class tomorrow and whether you are going.",
+  "replies": [
+    {{"tone": "Natural / Warm", "text": "Haan ase sage, 10ta baje. Ekloge jam de, ready hoi thakibi."}},
+    {{"tone": "Witty / Engaging", "text": "Class tu ase buli hunisu, attendance r karone holeo jabo lagibo. Tumi uthiba ne time ot?"}},
+    {{"tone": "Direct / Clear", "text": "Haan moi jam, 9:45 ot log pam."}}
+  ]
+}}
+
+Now generate for this actual chat:
+Recent Chat Context:
+{transcript}
+
+Return ONLY valid JSON with the exact same keys ("detected_language_style", "context_read", "replies")."""
+    return ask_ollama(prompt, temperature=0.55)
+
+
+def summarize_full_chat(formatted_messages, focus_topic=""):
+    """Summarizes an entire chat locally using Map-Reduce chunking."""
+    if not formatted_messages:
+        raise ValueError("No text messages found to summarize.")
+
+    chunk_size = 75
+    chunks = [
+        formatted_messages[i : i + chunk_size]
+        for i in range(0, len(formatted_messages), chunk_size)
+    ]
+
+    if len(chunks) > MAX_SUMMARY_CHUNKS:
+        step = len(chunks) / float(MAX_SUMMARY_CHUNKS)
+        chunks = [chunks[int(i * step)] for i in range(MAX_SUMMARY_CHUNKS)]
+
+    chunk_notes = []
+    for idx, chunk in enumerate(chunks, start=1):
+        block = "\n".join(chunk)
+        map_prompt = f"""Summarize this segment (Part {idx}/{len(chunks)}) of a WhatsApp chat in 2-3 concise bullet points.
+Capture key events, plans, decisions, or topics discussed (understand Hinglish, Assaminglish, and English).
+Return ONLY valid JSON: {{"summary": "- point 1\\n- point 2"}}
+
+Chat Segment:
+{block}"""
+        res = ask_ollama(map_prompt, temperature=0.3)
+        note = res.get("summary", "").strip()
+        if note:
+            chunk_notes.append(f"[Part {idx}] {note}")
+
+    combined_notes = "\n".join(chunk_notes)
+    focus_line = f"Special focus requested by user: {focus_topic}" if focus_topic else ""
+
+    reduce_prompt = f"""You are an executive assistant summarizing an entire WhatsApp conversation from start to finish.
+{focus_line}
+
+Chronological Segment Summaries:
+{combined_notes}
+
+Synthesize everything into a clear, structured final summary.
+Return ONLY valid JSON with these exact keys:
+{{
+  "tldr": "3-4 sentence high-level overview of the entire conversation",
+  "key_topics": ["Topic 1", "Topic 2", "Topic 3", "Topic 4"],
+  "decisions_and_plans": ["Decision/date/plan 1", "Decision/date/plan 2"],
+  "unresolved_or_pending": ["Pending item or open question 1"]
+}}"""
+    return ask_ollama(reduce_prompt, temperature=0.35)

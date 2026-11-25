@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.streamlit/
+.vercel/
+.env
+.env.*
+repomix-output.xml
+*.log
+.DS_Store
+Thumbs.db
