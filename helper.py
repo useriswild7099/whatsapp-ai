@@ -1,12 +1,27 @@
 from collections import Counter
 import os
+import re
 import emoji
 import pandas as pd
-from urlextract import URLExtract
 from wordcloud import WordCloud
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-extract = URLExtract()
+URL_PATTERN = re.compile(r'https?://[^\s<>"]+|www\.[^\s<>"]+', re.IGNORECASE)
+
+
+def load_stop_words():
+    path = os.path.join(BASE_DIR, 'stop_hinglish.txt')
+    if os.path.exists(path):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                return set(f.read().split())
+        except Exception:
+            pass
+    return {
+        "hai", "ki", "ke", "ka", "ko", "se", "mein", "me", "par", "ye", "wo", "aur", "toh", "bhi",
+        "kya", "kyu", "kyun", "kab", "kahan", "the", "to", "is", "in", "and", "a", "for", "of", "on",
+        "you", "i", "it", "my", "me", "we", "they", "are", "was", "were", "this", "that", "media", "omitted"
+    }
 
 
 def fetch_stats(selected_user, df):
@@ -27,7 +42,7 @@ def fetch_stats(selected_user, df):
     # 4. Links shared
     links = []
     for message in df['message']:
-        links.extend(extract.find_urls(message))
+        links.extend(URL_PATTERN.findall(message))
 
     return num_messages, len(words), num_media_messages, len(links)
 
@@ -101,8 +116,7 @@ def _filter_clean_messages(selected_user, df):
 
 
 def create_wordcloud(selected_user, df):
-    with open(os.path.join(BASE_DIR, 'stop_hinglish.txt'), 'r', encoding='utf-8') as f:
-        stop_words = set(f.read().split())
+    stop_words = load_stop_words()
 
     temp = _filter_clean_messages(selected_user, df).copy()
 
@@ -140,8 +154,7 @@ def create_wordcloud(selected_user, df):
 
 
 def most_common_words(selected_user, df):
-    with open(os.path.join(BASE_DIR, 'stop_hinglish.txt'), 'r', encoding='utf-8') as f:
-        stop_words = set(f.read().split())
+    stop_words = load_stop_words()
 
     temp = _filter_clean_messages(selected_user, df)
 

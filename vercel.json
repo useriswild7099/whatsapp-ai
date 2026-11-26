@@ -1,12 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
+    { "source": "/", "destination": "/landing.html" },
+    { "source": "/app", "destination": "/index.html" },
+    { "source": "/api/(.*)", "destination": "/api/index" }
   ],
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "includeFiles": "{landing.html,index.html,stop_hinglish.txt,server.py,helper.py,preprocessor.py,ai_engine.py}"
+      "includeFiles": "stop_hinglish.txt,landing.html,index.html"
     }
   }
 }

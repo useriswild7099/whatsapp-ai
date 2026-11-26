@@ -1,1210 +1,246 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Chat Insights — WhatsApp Telemetry &amp; AI Copilot</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat Insights — Understand your WhatsApp chats. Locally.</title>
 <style>
-  :root {
-    --bg-base: #f5f5f7;
-    --bg-elevated: #ffffff;
-    --bg-grouped: #f5f5f7;
-    --bg-fill: rgba(120, 120, 128, 0.12);
-    --bg-fill-hover: rgba(120, 120, 128, 0.18);
-    --glass-bg: rgba(245, 245, 247, 0.76);
-    --label-primary: #1d1d1f;
-    --label-secondary: #6e6e73;
-    --label-tertiary: #6e6e73;
-    --accent: #0071e3;
-    --accent-hover: #0077ed;
-    --link-color: #0066cc;
-    --accent-tint: rgba(0, 113, 227, 0.10);
-    --separator: rgba(60, 60, 67, 0.12);
-    --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.03), 0 12px 32px rgba(0, 0, 0, 0.035);
-    --thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04);
-    --radius-card: 24px;
-    --radius-inner: 14px;
-    --radius-control: 10px;
-    --spring: cubic-bezier(0.25, 1, 0.5, 1);
-  }
-
-  [data-theme="dark"] {
-    --bg-base: #000000;
-    --bg-elevated: #1c1c1e;
-    --bg-grouped: #2c2c2e;
-    --bg-fill: rgba(120, 120, 128, 0.24);
-    --bg-fill-hover: rgba(120, 120, 128, 0.32);
-    --glass-bg: rgba(28, 28, 30, 0.76);
-    --label-primary: #f5f5f7;
-    --label-secondary: #98989d;
-    --label-tertiary: #98989d;
-    --accent: #0a84ff;
-    --accent-hover: #409cff;
-    --link-color: #409cff;
-    --accent-tint: rgba(10, 132, 255, 0.16);
-    --separator: rgba(84, 84, 88, 0.36);
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-    --thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-
-  html {
-    scroll-behavior: smooth;
-    font-size: 16px;
-  }
-
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", sans-serif;
-    font-size: 1.0625rem; /* 17px iOS/Apple web standard */
-    line-height: 1.47;
-    letter-spacing: -0.022em;
-    background-color: var(--bg-base);
-    color: var(--label-primary);
-    transition: background-color 0.25s var(--spring), color 0.25s var(--spring);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  /* -------------------------------------------------------------------------
-     FUNCTIONAL LAYER: LIQUID GLASS TOP NAVIGATION
-  ------------------------------------------------------------------------- */
-  .glass-nav {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--glass-bg);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    padding: calc(10px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
-    transition: box-shadow 0.25s ease;
-  }
-
-  .glass-nav.scrolled {
-    box-shadow: 0 0.5px 0 var(--separator), 0 8px 24px -12px rgba(0, 0, 0, 0.10);
-  }
-
-  .nav-inner {
-    max-width: 1120px;
-    margin: 0 auto;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .brand-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-    color: var(--label-primary);
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: -0.018em;
-    min-height: 44px;
-  }
-
-  .nav-links {
-    display: flex;
-    align-items: center;
-    gap: 28px;
-  }
-
-  .nav-links a {
-    text-decoration: none;
-    color: var(--label-secondary);
-    font-size: 0.875rem;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    transition: color 0.18s ease;
-  }
-
-  .nav-links a:hover {
-    color: var(--label-primary);
-  }
-
-  .nav-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  /* Controls & Capsule Buttons (>= 44px touch target) */
-  .btn-capsule {
-    appearance: none;
-    border: none;
-    font-family: inherit;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    letter-spacing: -0.012em;
-    min-height: 44px;
-    padding: 0 20px;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background-color 0.18s ease, transform 0.14s var(--spring);
-    white-space: nowrap;
-  }
-
-  .btn-capsule:active {
-    transform: scale(0.97);
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: #ffffff;
-  }
-
-  .btn-primary:hover {
-    background: var(--accent-hover);
-  }
-
-  .btn-secondary {
-    background: var(--bg-fill);
-    color: var(--label-primary);
-  }
-
-  .btn-secondary:hover {
-    background: var(--bg-fill-hover);
-  }
-
-  .btn-compact {
-    min-height: 36px;
-    padding: 0 16px;
-    font-size: 0.875rem;
-  }
-
-  .icon-btn {
-    appearance: none;
-    border: none;
-    background: var(--bg-fill);
-    color: var(--label-primary);
-    width: 44px;
-    height: 44px;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background-color 0.18s ease, transform 0.14s var(--spring);
-  }
-
-  .icon-btn:hover { background: var(--bg-fill-hover); }
-  .icon-btn:active { transform: scale(0.95); }
-
-  /* -------------------------------------------------------------------------
-     DRAG & DROP SHEET OVERLAY
-  ------------------------------------------------------------------------- */
-  .drop-overlay {
-    position: fixed;
-    inset: 16px;
-    z-index: 999;
-    background: var(--glass-bg);
-    backdrop-filter: saturate(180%) blur(24px);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    border: 2px dashed var(--accent);
-    border-radius: 28px;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 8px;
-    text-align: center;
-    padding: 24px;
-  }
-
-  .drop-overlay.active { display: flex; }
-
-  /* -------------------------------------------------------------------------
-     CONTENT LAYER: HERO & INTERACTIVE PRODUCT STAGE
-  ------------------------------------------------------------------------- */
-  .container {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
-  }
-
-  .hero {
-    padding: 72px 0 88px;
-    text-align: center;
-  }
-
-  .hero-kicker {
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--link-color);
-    margin-bottom: 12px;
-  }
-
-  .hero-title {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
-    font-size: clamp(2.5rem, 5.6vw, 4.25rem); /* 40px -> 68px */
-    font-weight: 600;
-    line-height: 1.06;
-    letter-spacing: -0.032em;
-    color: var(--label-primary);
-    max-width: 820px;
-    margin: 0 auto 20px;
-  }
-
-  .hero-subtitle {
-    font-size: clamp(1.0625rem, 1.8vw, 1.3125rem); /* 17px -> 21px */
-    font-weight: 400;
-    line-height: 1.42;
-    letter-spacing: -0.016em;
-    color: var(--label-secondary);
-    max-width: 640px;
-    margin: 0 auto 32px;
-  }
-
-  .hero-actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-  }
-
-  .hero-note {
-    font-size: 0.875rem;
-    color: var(--label-secondary);
-  }
-
-  /* Interactive Showcase Stage (Product UI Preview) */
-  .stage-card {
-    margin-top: 52px;
-    background: var(--bg-elevated);
-    border-radius: var(--radius-card);
-    padding: 24px;
-    box-shadow: var(--card-shadow);
-    text-align: left;
-  }
-
-  .stage-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    padding-bottom: 20px;
-    border-bottom: 0.5px solid var(--separator);
-    margin-bottom: 24px;
-  }
-
-  .stage-meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .stage-filename {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.014em;
-    color: var(--label-primary);
-  }
-
-  .stage-badge {
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--label-secondary);
-    background: var(--bg-fill);
-    padding: 3px 10px;
-    border-radius: 9999px;
-  }
-
-  /* Segmented Control with Spring Thumb */
-  .segmented {
-    position: relative;
-    display: inline-flex;
-    background: var(--bg-fill);
-    padding: 3px;
-    border-radius: var(--radius-control);
-    min-height: 36px;
-    max-width: 100%;
-    overflow-x: auto;
-  }
-
-  .seg-thumb {
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    background: var(--bg-elevated);
-    border-radius: 7px;
-    box-shadow: var(--thumb-shadow);
-    transition: transform 0.28s var(--spring), width 0.28s var(--spring);
-    pointer-events: none;
-  }
-
-  .seg-btn {
-    position: relative;
-    z-index: 1;
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--label-secondary);
-    font-family: inherit;
-    font-size: 0.875rem;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    padding: 6px 16px;
-    border-radius: 7px;
-    cursor: pointer;
-    transition: color 0.18s ease;
-    white-space: nowrap;
-  }
-
-  .seg-btn.active {
-    color: var(--label-primary);
-    font-weight: 600;
-  }
-
-  .stage-pane {
-    display: none;
-  }
-
-  .stage-pane.active {
-    display: block;
-    animation: paneReveal 0.24s var(--spring);
-  }
-
-  @keyframes paneReveal {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Stage Sub-Components (Concentric 14px inner radius) */
-  .preview-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-
-  .preview-tile {
-    background: var(--bg-grouped);
-    border-radius: var(--radius-inner);
-    padding: 16px 18px;
-  }
-
-  .preview-tile-label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--label-secondary);
-    margin-bottom: 6px;
-  }
-
-  .preview-tile-value {
-    font-size: 1.75rem;
-    font-weight: 600;
-    line-height: 1.15;
-    letter-spacing: -0.025em;
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 4px;
-  }
-
-  .preview-tile-detail {
-    font-size: 0.8125rem;
-    color: var(--label-secondary);
-  }
-
-  .preview-split {
-    display: grid;
-    grid-template-columns: 1.55fr 1fr;
-    gap: 16px;
-  }
-
-  .preview-box {
-    background: var(--bg-grouped);
-    border-radius: var(--radius-inner);
-    padding: 20px;
-  }
-
-  .preview-box-title {
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.016em;
-    margin-bottom: 2px;
-  }
-
-  .preview-box-sub {
-    font-size: 0.875rem;
-    color: var(--label-secondary);
-    margin-bottom: 16px;
-  }
-
-  /* Ranked Metric Rows */
-  .metric-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 0.5px solid var(--separator);
-    font-size: 0.9375rem;
-  }
-
-  .metric-row:first-of-type { padding-top: 0; }
-  .metric-row:last-of-type { border-bottom: none; padding-bottom: 0; }
-
-  .metric-val {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--label-primary);
-  }
-
-  /* 7x24 Activity Matrix Preview */
-  .matrix-scroll {
-    overflow-x: auto;
-  }
-
-  .matrix-grid {
-    display: grid;
-    grid-template-columns: 44px repeat(24, minmax(22px, 1fr));
-    gap: 4px;
-    align-items: center;
-    min-width: 640px;
-  }
-
-  .matrix-head {
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--label-secondary);
-    text-align: center;
-    padding-bottom: 4px;
-  }
-
-  .matrix-day {
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--label-secondary);
-  }
-
-  .matrix-cell {
-    aspect-ratio: 1;
-    border-radius: 5px;
-    background: var(--bg-fill);
-  }
-
-  /* AI Copilot Preview Cards */
-  .ai-note {
-    background: var(--bg-elevated);
-    border-radius: 10px;
-    padding: 14px 16px;
-    margin-bottom: 10px;
-  }
-
-  .ai-note:last-child { margin-bottom: 0; }
-
-  .ai-note-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--link-color);
-    margin-bottom: 4px;
-  }
-
-  .ai-note p {
-    font-size: 0.9375rem;
-    line-height: 1.45;
-    color: var(--label-primary);
-  }
-
-  /* -------------------------------------------------------------------------
-     MARKETING SECTIONS (GENEROUS 96px–120px RHYTHM, LEFT-ALIGNED EDITORIAL)
-  ------------------------------------------------------------------------- */
-  .section {
-    padding: 96px 0;
-  }
-
-  .section-intro {
-    max-width: 660px;
-    margin-bottom: 48px;
-  }
-
-  .section-eyebrow {
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--link-color);
-    margin-bottom: 10px;
-  }
-
-  .section-title {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
-    font-size: clamp(2rem, 4vw, 3rem); /* 32px -> 48px */
-    font-weight: 600;
-    line-height: 1.08;
-    letter-spacing: -0.028em;
-    color: var(--label-primary);
-    margin-bottom: 16px;
-  }
-
-  .section-lead {
-    font-size: 1.125rem;
-    line-height: 1.5;
-    letter-spacing: -0.018em;
-    color: var(--label-secondary);
-  }
-
-  /* Asymmetric Bento Grid */
-  .bento-grid {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 20px;
-  }
-
-  .bento-card {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-card);
-    padding: 32px;
-    box-shadow: var(--card-shadow);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 24px;
-  }
-
-  .col-7 { grid-column: span 7; }
-  .col-5 { grid-column: span 5; }
-
-  .card-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: var(--accent-tint);
-    color: var(--accent);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 18px;
-  }
-
-  .bento-card h3 {
-    font-size: 1.375rem; /* 22px */
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-    margin-bottom: 10px;
-  }
-
-  .bento-card p {
-    font-size: 1rem;
-    line-height: 1.5;
-    color: var(--label-secondary);
-  }
-
-  .tag-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .tag-pill {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--label-secondary);
-    background: var(--bg-grouped);
-    padding: 5px 12px;
-    border-radius: 9999px;
-  }
-
-  /* 3-Step Export Guide */
-  .steps-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-  }
-
-  .step-card {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-card);
-    padding: 28px;
-    box-shadow: var(--card-shadow);
-  }
-
-  .step-num {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--link-color);
-    margin-bottom: 12px;
-  }
-
-  .step-card h3 {
-    font-size: 1.1875rem;
-    font-weight: 600;
-    letter-spacing: -0.018em;
-    margin-bottom: 8px;
-  }
-
-  .step-card p {
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    color: var(--label-secondary);
-  }
-
-  /* Closing Action Card */
-  .closing-card {
-    background: var(--bg-elevated);
-    border-radius: 28px;
-    padding: 56px 40px;
-    box-shadow: var(--card-shadow);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 32px;
-    flex-wrap: wrap;
-  }
-
-  .closing-copy {
-    max-width: 560px;
-  }
-
-  .closing-copy h2 {
-    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-    font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.026em;
-    margin-bottom: 10px;
-  }
-
-  .closing-copy p {
-    font-size: 1.0625rem;
-    color: var(--label-secondary);
-  }
-
-  .closing-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  /* Footer */
-  footer {
-    padding: 36px 0 calc(48px + env(safe-area-inset-bottom));
-    border-top: 0.5px solid var(--separator);
-    margin-top: 96px;
-    font-size: 0.8125rem;
-    color: var(--label-secondary);
-  }
-
-  .footer-inner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  /* Accessibility Media Queries */
-  @media (prefers-reduced-transparency: reduce) {
-    .glass-nav, .drop-overlay {
-      background: var(--bg-base);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
-  }
-
-  @media (prefers-contrast: more) {
-    .stage-card, .bento-card, .step-card, .closing-card {
-      border: 1.5px solid var(--label-primary);
-    }
-    .preview-tile, .preview-box, .ai-note {
-      border: 1px solid var(--separator);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, .seg-thumb, .stage-pane {
-      transition: none !important;
-      animation: none !important;
-      scroll-behavior: auto !important;
-    }
-  }
-
-  @media (max-width: 900px) {
-    .nav-links { display: none; }
-    .preview-kpis { grid-template-columns: repeat(2, 1fr); }
-    .preview-split, .steps-grid { grid-template-columns: 1fr; }
-    .col-7, .col-5 { grid-column: span 12; }
-  }
-
-  @media (max-width: 540px) {
-    .hero { padding: 48px 0 64px; }
-    .section { padding: 64px 0; }
-    .preview-kpis { grid-template-columns: 1fr; }
-    .closing-card { padding: 36px 24px; }
-  }
+:root{
+  --bg:#fff;--bg2:#f5f5f7;--card:#fff;--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#86868b;--line:rgba(0,0,0,.1);
+  --accent:#0071e3;--link:#0066cc;--green:#1f9d55;--glass:rgba(255,255,255,.72);
+  --spring:cubic-bezier(.22,1,.36,1);--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--bg2:#111113;--card:#1c1c1e;--ink:#f5f5f7;--ink2:#a1a1a6;--ink3:#86868b;--line:rgba(255,255,255,.14);--accent:#0a84ff;--link:#2997ff;--green:#30d158;--glass:rgba(28,28,30,.7)}}
+:root[data-theme="dark"]{--bg:#000;--bg2:#111113;--card:#1c1c1e;--ink:#f5f5f7;--ink2:#a1a1a6;--ink3:#86868b;--line:rgba(255,255,255,.14);--accent:#0a84ff;--link:#2997ff;--green:#30d158;--glass:rgba(28,28,30,.7)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px);height:100%}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.47 var(--font);letter-spacing:-.022em;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+section{padding:clamp(80px,14vw,160px) 0}
+.alt{background:var(--bg2)}
+.eyebrow{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:14px;letter-spacing:-.01em}
+h1,h2,h3{font-weight:600;letter-spacing:-.04em;line-height:1.05}
+h1{font-size:clamp(44px,9vw,104px);letter-spacing:-.055em}
+h2{font-size:clamp(34px,6vw,64px);margin-bottom:20px}
+.lead{font-size:clamp(19px,2.4vw,26px);line-height:1.3;color:var(--ink2);letter-spacing:-.02em;max-width:680px}
+.center{text-align:center}.center .lead{margin:0 auto}
+/* nav = functional layer (glass) */
+nav{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:22px;padding:8px 8px 8px 20px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border:1px solid var(--line);font-size:14px;width:max-content;max-width:calc(100% - 24px)}
+nav b{font-weight:600}nav .l{color:var(--ink2)}nav .l:hover{color:var(--ink)}
+@media(max-width:620px){nav .l{display:none}}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 26px;border-radius:999px;background:var(--accent);color:#fff;font-weight:500;font-size:17px;transition:transform .5s var(--spring),filter .2s;cursor:pointer;border:0}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.96)}
+nav .btn{min-height:34px;padding:0 16px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--link);padding:0 12px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+/* hero */
+.hero{padding-top:clamp(120px,18vw,190px);padding-bottom:0;text-align:center;overflow:hidden}
+.hero .lead{margin:24px auto 32px}
+.cta-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.device{margin:clamp(48px,8vw,90px) auto 0;max-width:860px;border-radius:32px 32px 0 0;background:var(--card);border:1px solid var(--line);border-bottom:0;padding:18px 18px 0;box-shadow:0 -10px 60px rgba(0,0,0,.08);transform-origin:50% 100%;will-change:transform;text-align:left}
+.dots{display:flex;gap:7px;padding:4px 6px 16px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.dgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+@media(max-width:700px){.dgrid{grid-template-columns:1fr}}
+.pane{background:var(--bg2);border-radius:20px;padding:18px;min-height:250px}
+.bub{max-width:82%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.35;margin-bottom:8px;opacity:0;transform:translateY(10px) scale(.96);transition:all .6s var(--spring)}
+.bub.in{opacity:1;transform:none}
+.bub.a{background:var(--card);border-bottom-left-radius:6px}
+.bub.b{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:6px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin:6px 0 14px}
+.bars i{flex:1;background:var(--accent);border-radius:6px 6px 2px 2px;height:var(--h);transform:scaleY(0);transform-origin:bottom;transition:transform 1s var(--spring)}
+.in-view .bars i{transform:none}
+.mini{font-size:13px;color:var(--ink2)}.mini b{display:block;font-size:28px;color:var(--ink);letter-spacing:-.04em;font-weight:600}
+/* statement */
+.statement{font-size:clamp(30px,5.4vw,60px);font-weight:600;letter-spacing:-.04em;line-height:1.1;max-width:960px}
+.statement span{opacity:.18;transition:opacity .25s}
+.statement span.on{opacity:1}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:40px}
+.pill{padding:8px 16px;border-radius:999px;background:var(--bg2);font-size:15px;color:var(--ink2)}
+.pill b{color:var(--green);font-weight:600;margin-right:6px}
+/* heatmap */
+.hm{display:grid;grid-template-columns:34px repeat(24,1fr);gap:4px;margin-top:48px;font-size:11px;color:var(--ink3)}
+.hm .c{aspect-ratio:1;border-radius:4px;background:var(--accent);opacity:0;transform:scale(.4);transition:opacity .6s var(--spring),transform .6s var(--spring)}
+.in-view .hm .c{opacity:var(--o);transform:none}
+.hm .d{display:flex;align-items:center}
+.hrs{display:grid;grid-template-columns:34px repeat(24,1fr);gap:4px;font-size:11px;color:var(--ink3);margin-top:8px}
+.hrs span{text-align:center}.hrs span:nth-child(n){display:none}.hrs span:nth-child(1),.hrs span:nth-child(7),.hrs span:nth-child(13),.hrs span:nth-child(19),.hrs span:nth-child(25){display:block}
+.hrs span:first-child{display:block}
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:56px}
+.tile{background:var(--card);border-radius:28px;padding:30px;grid-column:span 2;min-height:230px;display:flex;flex-direction:column;justify-content:space-between;opacity:0;transform:translateY(40px);transition:all .9s var(--spring)}
+.tile.big{grid-column:span 4}.tile.w3{grid-column:span 3}
+.tile.in{opacity:1;transform:none}
+.tile h3{font-size:clamp(46px,7vw,80px);letter-spacing:-.06em}
+.tile p{color:var(--ink2);font-size:16px;max-width:380px}
+.tile small{font-size:13px;color:var(--ink3);font-weight:600}
+@media(max-width:760px){.tile,.tile.big,.tile.w3{grid-column:span 6;min-height:190px}}
+/* marquee */
+.mq{overflow:hidden;margin-top:50px;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.mq div{display:flex;gap:14px;width:max-content;animation:mq 40s linear infinite}
+.mq span{padding:14px 24px;border-radius:999px;background:var(--card);font-size:20px;font-weight:500;white-space:nowrap}
+.mq span em{font-style:normal;font-size:12px;color:var(--accent);font-weight:600;margin-left:10px}
+@keyframes mq{to{transform:translateX(-50%)}}
+/* copilot */
+.seg{display:inline-flex;background:var(--bg2);border-radius:999px;padding:4px;margin:36px 0 22px;flex-wrap:wrap}
+.seg button{font:500 15px var(--font);letter-spacing:-.01em;border:0;background:transparent;color:var(--ink2);padding:0 18px;min-height:44px;border-radius:999px;cursor:pointer;transition:all .4s var(--spring)}
+.seg button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.panel{background:var(--bg2);border-radius:28px;padding:clamp(22px,4vw,44px);min-height:290px}
+.panel[hidden]{display:none}
+.panel h3{font-size:clamp(24px,3.4vw,34px);margin-bottom:12px}
+.panel p{color:var(--ink2);max-width:640px}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.chip{background:var(--card);border-radius:20px;padding:16px 18px;flex:1 1 220px;font-size:16px;animation:rise .8s var(--spring) both}
+.chip:nth-child(2){animation-delay:.1s}.chip:nth-child(3){animation-delay:.2s}
+.chip small{display:block;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:4px}
+.flag{display:inline-block;padding:6px 14px;border-radius:999px;font-size:14px;margin:6px 8px 0 0;background:var(--card)}
+.flag.g{color:var(--green)}.flag.r{color:#d70015}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+/* steps */
+.steps{margin-top:56px;border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:70px 1fr;gap:10px;padding:30px 0;border-bottom:1px solid var(--line)}
+.step b{font-size:15px;color:var(--ink3);font-weight:600;padding-top:8px}
+.step h3{font-size:clamp(24px,3.6vw,40px);margin-bottom:6px}.step p{color:var(--ink2);max-width:560px}
+.stack{display:flex;flex-wrap:wrap;gap:10px;margin-top:40px}
+/* final */
+.final{text-align:center;background:#000;color:#f5f5f7;padding:clamp(100px,16vw,200px) 0}
+.final .lead{color:#a1a1a6;margin:22px auto 36px}
+.final .btn{background:#0a84ff;font-size:19px;min-height:56px;padding:0 38px}
+code{font:500 14px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(127,127,127,.18);padding:3px 9px;border-radius:8px}
+footer{padding:28px 0;text-align:center;font-size:13px;color:var(--ink3);background:#000}
+.rv{opacity:0;transform:translateY(34px);transition:opacity 1s var(--spring),transform 1s var(--spring)}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:opacity .3s!important}.rv,.tile{transform:none!important}html{scroll-behavior:auto}.device{transform:none!important}.mq div{animation:none}.statement span{opacity:1}.bars i,.hm .c{transform:none}}
 </style>
 </head>
 <body>
+<nav aria-label="Primary"><b>Chat Insights</b><a class="l" href="#privacy">Privacy</a><a class="l" href="#rhythm">Rhythm</a><a class="l" href="#copilot">Copilot</a><a class="btn" data-cta href="#">Try it</a></nav>
 
-<input type="file" id="landingFileInput" accept=".txt" hidden />
-
-<div class="drop-overlay" id="dropOverlay" role="status" aria-live="polite">
-  <h2 style="font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em;">Drop Chat Transcript</h2>
-  <p style="color: var(--label-secondary);">Release your exported WhatsApp <code>.txt</code> file to open the dashboard.</p>
-</div>
-
-<!-- FUNCTIONAL LAYER: LIQUID GLASS TOP BAR -->
-<header class="glass-nav" id="glassNav">
-  <div class="nav-inner">
-    <a href="/" class="brand-link">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      <span>Chat Insights</span>
-    </a>
-
-    <nav class="nav-links" aria-label="Page sections">
-      <a href="#preview">Live Preview</a>
-      <a href="#capabilities">Capabilities</a>
-      <a href="#export-guide">How to Export</a>
-    </nav>
-
-    <div class="nav-actions">
-      <button class="icon-btn" id="themeToggle" aria-label="Switch appearance" title="Switch appearance">
-        <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-      </button>
-      <a href="/app" class="btn-capsule btn-secondary btn-compact">Open App</a>
-      <button class="btn-capsule btn-primary btn-compact" id="navUploadBtn">Upload Chat</button>
-    </div>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow rv">Chat Insights</p>
+    <h1 class="rv">Your chats,<br>finally understood.</h1>
+    <p class="lead rv">Drop in a WhatsApp export. See your rhythm, your habits, and what to say next — all on your own machine.</p>
+    <div class="cta-row rv"><a class="btn" data-cta href="#">Analyze a chat</a><a class="btn ghost" href="#privacy">How it stays private ›</a></div>
   </div>
+  <div class="wrap"><div class="device" id="device" aria-hidden="true">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="dgrid">
+      <div class="pane" id="bubbles">
+        <div class="bub a">Kya haal hai? Free ho aaj?</div>
+        <div class="bub b">Haan yaar, 8 baje ke baad</div>
+        <div class="bub a">Perfect. Dinner?</div>
+        <div class="bub b">Done 🙌</div>
+      </div>
+      <div class="pane" id="mock">
+        <div class="mini">Messages this week</div>
+        <div class="bars"><i style="--h:30%"></i><i style="--h:55%"></i><i style="--h:42%"></i><i style="--h:80%"></i><i style="--h:100%"></i><i style="--h:66%"></i><i style="--h:48%"></i></div>
+        <div class="mini"><b>3.8 min</b>median reply time</div>
+      </div>
+    </div>
+  </div></div>
 </header>
 
-<!-- CONTENT LAYER -->
-<main class="container">
+<section id="privacy"><div class="wrap">
+  <p class="eyebrow">Privacy by architecture</p>
+  <p class="statement" id="statement">Your conversations are the most personal data you own. So nothing is uploaded, nothing is stored, and no cloud is involved. It all runs on your machine.</p>
+  <div class="pills rv"><span class="pill"><b>✓</b>100% local</span><span class="pill"><b>✓</b>No accounts</span><span class="pill"><b>✓</b>No API keys</span><span class="pill"><b>✓</b>Works offline</span></div>
+</div></section>
 
-  <!-- HERO & INTERACTIVE PRODUCT STAGE -->
-  <section class="hero">
-    <div class="hero-kicker">WhatsApp Analytics &amp; AI Copilot</div>
-    <h1 class="hero-title">Understand the rhythm behind every message.</h1>
-    <p class="hero-subtitle">
-      Turn any exported WhatsApp transcript into clear temporal timelines, reply latency metrics, vocabulary clouds, and context-aware replies in English, Hinglish, and Assaminglish.
-    </p>
+<section class="alt" id="rhythm"><div class="wrap" id="hmwrap">
+  <p class="eyebrow">Activity &amp; rhythm</p>
+  <h2 class="rv">When do you<br>really talk?</h2>
+  <p class="lead rv">A 7×24 heatmap reveals your peak hours across the week. Daily and monthly trends and a participant leaderboard sit right beside it.</p>
+  <div class="hm" id="hm" aria-label="Sample heatmap of chat activity by weekday and hour" role="img"></div>
+  <div class="hrs"><span></span><span>12a</span><span></span><span></span><span></span><span></span><span></span><span>6a</span><span></span><span></span><span></span><span></span><span></span><span>12p</span><span></span><span></span><span></span><span></span><span></span><span>6p</span><span></span><span></span><span></span><span></span><span>11p</span></div>
+</div></section>
 
-    <div class="hero-actions">
-      <button class="btn-capsule btn-primary" id="heroUploadBtn">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        Analyze Chat File
-      </button>
-      <button class="btn-capsule btn-secondary" id="sampleChatBtn">
-        Explore Sample Chat
-      </button>
-    </div>
-    <div class="hero-note">Or drag and drop an exported <code>.txt</code> transcript anywhere on this page.</div>
-
-    <!-- INTERACTIVE PRODUCT SHOWCASE -->
-    <div class="stage-card" id="preview" aria-label="Interactive product preview">
-      <div class="stage-toolbar">
-        <div class="stage-meta">
-          <span class="stage-filename">Project_Sync_Chat.txt</span>
-          <span class="stage-badge">Interactive Preview</span>
-        </div>
-
-        <div class="segmented" id="demoSegControl" role="tablist" aria-label="Preview views">
-          <div class="seg-thumb" id="demoSegThumb"></div>
-          <button class="seg-btn active" data-pane="overview" role="tab" aria-selected="true">Overview</button>
-          <button class="seg-btn" data-pane="activity" role="tab" aria-selected="false">Activity</button>
-          <button class="seg-btn" data-pane="copilot" role="tab" aria-selected="false">AI Copilot</button>
-        </div>
-      </div>
-
-      <!-- PANE 1: OVERVIEW & DYNAMICS -->
-      <div class="stage-pane active" id="pane-overview" role="tabpanel">
-        <div class="preview-kpis">
-          <div class="preview-tile">
-            <div class="preview-tile-label">Messages</div>
-            <div class="preview-tile-value">14,820</div>
-            <div class="preview-tile-detail">41.2 per day average</div>
-          </div>
-          <div class="preview-tile">
-            <div class="preview-tile-label">Median Reply</div>
-            <div class="preview-tile-value">4.2 min</div>
-            <div class="preview-tile-detail">Turn-taking speed</div>
-          </div>
-          <div class="preview-tile">
-            <div class="preview-tile-label">Convo Starters</div>
-            <div class="preview-tile-value">62%</div>
-            <div class="preview-tile-detail">After 6+ hours of silence</div>
-          </div>
-          <div class="preview-tile">
-            <div class="preview-tile-label">Question Ratio</div>
-            <div class="preview-tile-value">24.8%</div>
-            <div class="preview-tile-detail">Engagement signal</div>
-          </div>
-        </div>
-
-        <div class="preview-split">
-          <div class="preview-box">
-            <div class="preview-box-title">Daily Volume</div>
-            <div class="preview-box-sub">Messages sent per calendar day</div>
-            <svg viewBox="0 0 540 150" style="width:100%; height:150px; overflow:visible;" role="img" aria-label="Sample daily message volume line chart">
-              <defs>
-                <linearGradient id="appleAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
-                </linearGradient>
-              </defs>
-              <line x1="0" y1="132" x2="540" y2="132" stroke="var(--separator)" stroke-width="1" />
-              <path d="M0,112 L45,96 L90,102 L135,74 L180,82 L225,52 L270,64 L315,34 L360,44 L405,22 L450,38 L495,18 L540,28 L540,132 L0,132 Z" fill="url(#appleAreaGrad)" />
-              <path d="M0,112 L45,96 L90,102 L135,74 L180,82 L225,52 L270,64 L315,34 L360,44 L405,22 L450,38 L495,18 L540,28" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="495" cy="18" r="4.5" fill="var(--accent)" stroke="var(--bg-grouped)" stroke-width="2" />
-            </svg>
-          </div>
-
-          <div class="preview-box">
-            <div class="preview-box-title">Conversational Dynamics</div>
-            <div class="preview-box-sub">Participant balance and habits</div>
-            <div class="metric-row">
-              <span>Double-text follow-ups</span>
-              <span class="metric-val">184 turns</span>
-            </div>
-            <div class="metric-row">
-              <span>Most active window</span>
-              <span class="metric-val">10:00 PM – 12:00 AM</span>
-            </div>
-            <div class="metric-row">
-              <span>Shared links &amp; media</span>
-              <span class="metric-val">1,240 items</span>
-            </div>
-            <div class="metric-row">
-              <span>Top words (filtered)</span>
-              <span class="metric-val">class, demo, deploy</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- PANE 2: 7x24 ACTIVITY MATRIX -->
-      <div class="stage-pane" id="pane-activity" role="tabpanel">
-        <div class="preview-box">
-          <div class="preview-box-title">Hourly Activity</div>
-          <div class="preview-box-sub">Message density across all 168 hours of the week</div>
-          <div class="matrix-scroll">
-            <div class="matrix-grid" id="demoMatrix"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- PANE 3: AI COPILOT -->
-      <div class="stage-pane" id="pane-copilot" role="tabpanel">
-        <div class="preview-split">
-          <div class="preview-box">
-            <div class="preview-box-title">Deep Individual Profile</div>
-            <div class="preview-box-sub">Calibrated to relationship context and reply metrics</div>
-            <div class="ai-note">
-              <div class="ai-note-label">Communication Style</div>
-              <p>Direct and responsive during planning windows, blending casual Assaminglish and English banter with concise follow-ups.</p>
-            </div>
-            <div class="ai-note">
-              <div class="ai-note-label">Strengths &amp; Green Flags</div>
-              <p>Initiates 62% of conversations after quiet days and keeps threads moving with clarifying questions.</p>
-            </div>
-          </div>
-
-          <div class="preview-box">
-            <div class="preview-box-title">What to Say Next</div>
-            <div class="preview-box-sub">Detected style: Assaminglish · Prompt: “Oi kal class ase nki? Tumi jaba ne?”</div>
-            <div class="ai-note">
-              <div class="ai-note-label">Natural / Warm</div>
-              <p>“Haan ase sage, 10ta baje. Ekloge jam de, ready hoi thakibi.”</p>
-            </div>
-            <div class="ai-note">
-              <div class="ai-note-label">Direct / Clear</div>
-              <p>“Haan moi jam, 9:45 ot log pam.”</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- CAPABILITIES BENTO GRID -->
-  <section class="section" id="capabilities">
-    <div class="section-intro">
-      <div class="section-eyebrow">Capabilities</div>
-      <h2 class="section-title">Every signal in your chat, organized clearly.</h2>
-      <p class="section-lead">
-        Built with a unified iOS and Android timestamp parser, regional stop-word filtering, and structured AI summarization.
-      </p>
-    </div>
-
-    <div class="bento-grid">
-      <article class="bento-card col-7">
-        <div>
-          <div class="card-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          </div>
-          <h3>Temporal &amp; Circadian Telemetry</h3>
-          <p>
-            Inspect daily message curves, month-over-month totals, and a full 7×24 activity matrix. Switch between Overall group traffic and any individual participant in one click.
-          </p>
-        </div>
-        <div class="tag-list">
-          <span class="tag-pill">iOS &amp; Android .txt</span>
-          <span class="tag-pill">Daily &amp; Monthly Trends</span>
-          <span class="tag-pill">7×24 Heatmap</span>
-        </div>
-      </article>
-
-      <article class="bento-card col-5">
-        <div>
-          <div class="card-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          </div>
-          <h3>Behavioral Dynamics</h3>
-          <p>
-            Measure median reply time in minutes, who initiates conversations after six hours of silence, double-texting frequency, and question ratios.
-          </p>
-        </div>
-        <div class="tag-list">
-          <span class="tag-pill">Reply Latency</span>
-          <span class="tag-pill">Initiation Share</span>
-        </div>
-      </article>
-
-      <article class="bento-card col-5">
-        <div>
-          <div class="card-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="17" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="17" y1="18" x2="3" y2="18"/></svg>
-          </div>
-          <h3>Multilingual Vocabulary &amp; Search</h3>
-          <p>
-            Filters filler words across English, Hinglish, and Assamese to build clean word clouds, top-word rankings, emoji counts, and instant archive search.
-          </p>
-        </div>
-        <div class="tag-list">
-          <span class="tag-pill">Word Cloud</span>
-          <span class="tag-pill">Emoji Breakdown</span>
-          <span class="tag-pill">Keyword Search</span>
-        </div>
-      </article>
-
-      <article class="bento-card col-7">
-        <div>
-          <div class="card-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-          </div>
-          <h3>Cloud AI Copilot</h3>
-          <p>
-            Summarize long chats from the very first message into an executive TL;DR with key decisions and pending tasks, build relationship-aware participant profiles, and generate natural replies matched to the chat’s exact language mix.
-          </p>
-        </div>
-        <div class="tag-list">
-          <span class="tag-pill">Full-Chat TL;DR</span>
-          <span class="tag-pill">Participant Profiler</span>
-          <span class="tag-pill">Reply Suggestions</span>
-        </div>
-      </article>
-    </div>
-  </section>
-
-  <!-- HOW TO EXPORT -->
-  <section class="section" id="export-guide" style="padding-top: 16px;">
-    <div class="section-intro">
-      <div class="section-eyebrow">How It Works</div>
-      <h2 class="section-title">From WhatsApp export to dashboard in three steps.</h2>
-    </div>
-
-    <div class="steps-grid">
-      <div class="step-card">
-        <div class="step-num">Step 1</div>
-        <h3>Export Without Media</h3>
-        <p>Open a chat in WhatsApp, open the menu, and choose <strong>More &rarr; Export chat &rarr; Without media</strong> to save the <code>.txt</code> file.</p>
-      </div>
-
-      <div class="step-card">
-        <div class="step-num">Step 2</div>
-        <h3>Select or Drop the File</h3>
-        <p>Upload the transcript here. Both 12-hour and 24-hour iOS and Android timestamp formats are detected automatically.</p>
-      </div>
-
-      <div class="step-card">
-        <div class="step-num">Step 3</div>
-        <h3>Inspect &amp; Generate Insights</h3>
-        <p>Filter by participant, explore activity rhythms, search messages, or run the AI Copilot to summarize and draft replies.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- CLOSING CTA -->
-  <section aria-label="Get started">
-    <div class="closing-card">
-      <div class="closing-copy">
-        <h2>Ready to analyze a conversation?</h2>
-        <p>Upload your WhatsApp <code>.txt</code> export or open the workspace preloaded with a sample conversation.</p>
-      </div>
-      <div class="closing-actions">
-        <button class="btn-capsule btn-primary" id="footerUploadBtn">Analyze Chat File</button>
-        <button class="btn-capsule btn-secondary" id="footerSampleBtn">Explore Sample Chat</button>
-      </div>
-    </div>
-  </section>
-
-</main>
-
-<footer>
-  <div class="container footer-inner">
-    <span>Chat Insights</span>
-    <span>Supports iOS &amp; Android WhatsApp <code>.txt</code> exports</span>
+<section><div class="wrap">
+  <p class="eyebrow">Behavioral dynamics</p>
+  <h2 class="rv">The way you talk,<br>in numbers.</h2>
+  <div class="bento">
+    <div class="tile big"><small>MEDIAN REPLY TIME</small><h3><span data-n="4.2" data-d="1">0</span> min</h3><p>How fast each person actually replies, not how fast they say they do.</p></div>
+    <div class="tile"><small>CONVERSATION STARTERS</small><h3><span data-n="62">0</span>%</h3><p>Who restarts the chat after 6+ hours of silence.</p></div>
+    <div class="tile"><small>DOUBLE-TEXTING</small><h3><span data-n="31">0</span>%</h3><p>Follow-up habits, tracked per person.</p></div>
+    <div class="tile big"><small>QUESTION RATIO</small><h3><span data-n="48">0</span>%</h3><p>Curiosity, measured. A quiet signal of who’s engaged.</p></div>
   </div>
-</footer>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <p class="eyebrow">Multilingual by design</p>
+  <h2 class="rv">English. Hinglish.<br>Assaminglish.</h2>
+  <p class="lead rv">Custom stop-word filtering understands how you really write. Word clouds, top words, emoji breakdowns and instant search all just work.</p>
+</div>
+<div class="mq" aria-hidden="true"><div id="mq"></div></div></section>
+
+<section id="copilot"><div class="wrap">
+  <p class="eyebrow">Local AI copilot</p>
+  <h2 class="rv">A private AI that<br>has read it all.</h2>
+  <p class="lead rv">Powered by Ollama and Qwen3 on your own hardware. Thousands of messages are condensed with a Map-Reduce pipeline.</p>
+  <div class="seg" role="tablist" aria-label="Copilot features">
+    <button role="tab" aria-selected="true" data-t="0">Full summary</button><button role="tab" aria-selected="false" data-t="1">Deep profile</button><button role="tab" aria-selected="false" data-t="2">What to say next</button>
+  </div>
+  <div class="panel" data-p="0" role="tabpanel"><h3>Start to finish, in one read.</h3><p>Long chats are split into chunks, each summarized, then merged into one clear story: topics, turning points, and where things stand today.</p></div>
+  <div class="panel" data-p="1" role="tabpanel" hidden><h3>Understand a person, in context.</h3><p>Choose the relationship (Friend, Partner, Boss, Colleague or Client) and get an analysis of their communication style.</p><span class="flag g">✓ Green flag: replies with context</span><span class="flag g">✓ Green flag: asks follow-ups</span><span class="flag r">▲ Friction: late-night pressure</span></div>
+  <div class="panel" data-p="2" role="tabpanel" hidden><h3>Three replies. Your tone. Your language.</h3><p>Generated in the exact language mix of the conversation, so it sounds like you wrote it.</p>
+    <div class="chips" id="chips"></div></div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <p class="eyebrow">How it works</p>
+  <h2 class="rv">Three steps.<br>Zero setup anxiety.</h2>
+  <div class="steps">
+    <div class="step rv"><b>01</b><div><h3>Export</h3><p>In WhatsApp, export the chat as a .txt file. iOS and Android, 12-hour and 24-hour formats are all supported.</p></div></div>
+    <div class="step rv"><b>02</b><div><h3>Drop</h3><p>Drag the file onto the page. It is parsed locally in seconds.</p></div></div>
+    <div class="step rv"><b>03</b><div><h3>Understand</h3><p>Explore charts and metrics, then ask the copilot for a summary, a profile, or your next message.</p></div></div>
+  </div>
+  <div class="stack rv"><span class="pill">Python</span><span class="pill">pandas</span><span class="pill">Ollama · qwen3:1.7b</span><span class="pill">Vanilla JS</span><span class="pill">Streamlit</span></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2 class="rv" style="font-size:clamp(40px,8vw,88px);letter-spacing:-.05em">See your chats<br>differently.</h2>
+  <p class="lead rv">Free, private, and one click away. On Windows, just run <code>start.bat</code>.</p>
+  <a class="btn rv" data-cta href="#">Use Chat Insights</a>
+</div></section>
+<footer>Chat Insights · Built by Prince Tigga · Your data never leaves your device.</footer>
 
 <script>
-  const SAMPLE_CHAT = `12/11/2026, 09:14 am - Aarav: Oi good morning! Kal presentation ready hoise nki?
-12/11/2026, 09:16 am - Riya: Morning! Almost done, bas live demo link tu test koribo lage. Tumi kiman baje campus paba?
-12/11/2026, 09:18 am - Aarav: Moi 10:30 ot library t thakim. Coffee loi ahibo lagibo ne?
-12/11/2026, 09:19 am - Riya: Yes please! Ekta cold coffee.
-12/11/2026, 02:40 pm - Aarav: Schedule ahise, afternoon slot 2:30 PM t amar turn.
-12/11/2026, 02:41 pm - Riya: Perfect! Notes updated at https://github.com/chat-insights
-12/11/2026, 08:15 pm - Riya: Great session today! Next milestone: cloud deploy aru landing page polish.
-12/11/2026, 08:17 pm - Aarav: Ekdom! Kal rati bhitore repo push kori dim.
-13/11/2026, 10:05 am - Aarav: Oi kal class ase nki? Tumi jaba ne?
-13/11/2026, 10:07 am - Riya: Haan ase sage, 11ta baje. Ekloge jam de, ready hoi thakibi.`;
-
-  const fileInput = document.getElementById("landingFileInput");
-  const dropOverlay = document.getElementById("dropOverlay");
-  const themeToggle = document.getElementById("themeToggle");
-  const segThumb = document.getElementById("demoSegThumb");
-
-  // Scroll edge shadow on Liquid Glass nav
-  window.addEventListener("scroll", () => {
-    document.getElementById("glassNav").classList.toggle("scrolled", window.scrollY > 6);
-  }, { passive: true });
-
-  // Light / Dark appearance toggle
-  themeToggle.addEventListener("click", () => {
-    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-    document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
-    document.getElementById("themeIcon").innerHTML = isDark
-      ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
-      : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
-  });
-
-  // Handoff to /app via sessionStorage (supported natively by index.html)
-  function openAppWithTranscript(fileName, text) {
-    sessionStorage.setItem("pendingChatName", fileName);
-    sessionStorage.setItem("pendingChatText", text);
-    window.location.href = "/app";
-  }
-
-  function handleSelectedFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => openAppWithTranscript(file.name, ev.target.result);
-    reader.readAsText(file, "utf-8");
-  }
-
-  ["navUploadBtn", "heroUploadBtn", "footerUploadBtn"].forEach((id) => {
-    document.getElementById(id).addEventListener("click", () => fileInput.click());
-  });
-
-  ["sampleChatBtn", "footerSampleBtn"].forEach((id) => {
-    document.getElementById(id).addEventListener("click", () => {
-      openAppWithTranscript("Sample_Conversation.txt", SAMPLE_CHAT);
-    });
-  });
-
-  fileInput.addEventListener("change", (e) => handleSelectedFile(e.target.files[0]));
-
-  // Full-window drag and drop
-  window.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropOverlay.classList.add("active");
-  });
-
-  window.addEventListener("dragleave", (e) => {
-    if (e.relatedTarget === null) dropOverlay.classList.remove("active");
-  });
-
-  window.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropOverlay.classList.remove("active");
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleSelectedFile(e.dataTransfer.files[0]);
-    }
-  });
-
-  // Segmented control thumb positioning
-  function positionDemoThumb(btn) {
-    if (!btn) return;
-    segThumb.style.width = `${btn.offsetWidth}px`;
-    segThumb.style.transform = `translateX(${btn.offsetLeft - 3}px)`;
-  }
-
-  document.querySelectorAll("#demoSegControl .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#demoSegControl .seg-btn").forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-selected", "false");
-      });
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-      positionDemoThumb(btn);
-
-      document.querySelectorAll(".stage-pane").forEach((p) => p.classList.remove("active"));
-      document.getElementById(`pane-${btn.dataset.pane}`).classList.add("active");
-    });
-  });
-
-  window.addEventListener("resize", () => {
-    positionDemoThumb(document.querySelector("#demoSegControl .seg-btn.active"));
-  });
-
-  // Populate 7x24 Activity Matrix preview
-  (function buildPreviewMatrix() {
-    const grid = document.getElementById("demoMatrix");
-    const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const pattern = [
-      [0.18,0.00,0.00,0.00,0.00,0.00,0.00,0.22,0.35,0.48,0.42,0.30,0.40,0.52,0.45,0.38,0.50,0.62,0.70,0.82,0.92,1.00,0.76,0.34],
-      [0.15,0.00,0.00,0.00,0.00,0.00,0.00,0.20,0.30,0.40,0.50,0.36,0.42,0.48,0.40,0.35,0.46,0.58,0.66,0.78,0.88,0.84,0.60,0.28],
-      [0.20,0.12,0.00,0.00,0.00,0.00,0.00,0.24,0.38,0.52,0.46,0.32,0.44,0.50,0.55,0.42,0.52,0.60,0.74,0.86,0.95,0.90,0.68,0.30],
-      [0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.18,0.28,0.42,0.38,0.34,0.40,0.46,0.48,0.40,0.48,0.64,0.72,0.80,0.86,0.82,0.58,0.24],
-      [0.22,0.14,0.00,0.00,0.00,0.00,0.00,0.20,0.34,0.44,0.40,0.38,0.46,0.54,0.50,0.48,0.60,0.72,0.82,0.90,0.96,1.00,0.88,0.54],
-      [0.36,0.22,0.12,0.00,0.00,0.00,0.00,0.00,0.18,0.28,0.42,0.56,0.64,0.70,0.68,0.62,0.66,0.74,0.84,0.92,0.98,1.00,0.92,0.62],
-      [0.32,0.18,0.00,0.00,0.00,0.00,0.00,0.00,0.16,0.26,0.38,0.50,0.60,0.66,0.62,0.58,0.64,0.76,0.86,0.90,0.84,0.72,0.48,0.22]
-    ];
-
-    let html = '<div></div>' + hours.map((h) => `<div class="matrix-head">${h}</div>`).join("");
-    days.forEach((day, r) => {
-      html += `<div class="matrix-day">${day}</div>`;
-      pattern[r].forEach((val, c) => {
-        const style = val > 0
-          ? `style="background: color-mix(in srgb, var(--accent) ${Math.round(val * 100)}%, transparent);"`
-          : "";
-        html += `<div class="matrix-cell" ${style} title="${day} ${hours[c]}:00"></div>`;
-      });
-    });
-    grid.innerHTML = html;
-  })();
-
-  // Initialize segmented thumb once layout settles
-  window.addEventListener("DOMContentLoaded", () => {
-    positionDemoThumb(document.querySelector("#demoSegControl .seg-btn.active"));
-  });
+(function(){
+  var APP_URL = (window.location.protocol === "file:") ? "index.html" : "/app";
+  document.querySelectorAll("[data-cta]").forEach(function(a){ a.href = APP_URL; });
+  var rm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.15});
+  document.querySelectorAll(".rv,.tile").forEach(function(el,i){el.style.transitionDelay=(el.classList.contains("tile")?(i%4)*80:0)+"ms";io.observe(el)});
+  // hero bubbles + bars
+  var bs=document.querySelectorAll(".bub");bs.forEach(function(b,i){setTimeout(function(){b.classList.add("in")},rm?0:700+i*650)});
+  setTimeout(function(){document.getElementById("mock").classList.add("in-view")},rm?0:600);
+  // heatmap
+  var hm=document.getElementById("hm"),days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],h="";
+  days.forEach(function(d,r){h+='<div class="d">'+d+'</div>';for(var c=0;c<24;c++){var v=.08+.9*Math.max(Math.exp(-Math.pow(c-21.5,2)/7),.55*Math.exp(-Math.pow(c-13,2)/6))*(r>4?1:.85)*(.65+.35*Math.abs(Math.sin(r*7+c*3.1)));if(c<6)v*=.25;h+='<div class="c" style="--o:'+Math.min(v,1).toFixed(2)+';transition-delay:'+(c*25+r*40)+'ms"></div>'}});
+  hm.innerHTML=h;
+  new IntersectionObserver(function(es,o){if(es[0].isIntersecting){document.getElementById("hmwrap").classList.add("in-view");o.disconnect()}},{threshold:.3}).observe(hm);
+  // counters
+  var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;co.unobserve(e.target);var n=+e.target.dataset.n,d=+e.target.dataset.d||0,t0=performance.now();(function f(t){var p=rm?1:Math.min((t-t0)/1400,1),k=1-Math.pow(1-p,4);e.target.textContent=(n*k).toFixed(d);if(p<1)requestAnimationFrame(f)})(t0)})},{threshold:.6});
+  document.querySelectorAll("[data-n]").forEach(function(el){co.observe(el)});
+  // statement words
+  var st=document.getElementById("statement"),words=st.textContent.split(" ");st.innerHTML=words.map(function(w){return"<span>"+w+"</span>"}).join(" ");var sp=st.querySelectorAll("span");
+  // marquee
+  var ph=[["Kya haal hai?","Hinglish"],["How was your day?","English"],["Ki khobor?","Assaminglish"],["Chal, kal milte hain","Hinglish"],["Let’s catch up soon","English"],["Aji kot achilu?","Assaminglish"],["Bas 5 min mein aata hoon","Hinglish"],["On my way!","English"]];
+  var m=ph.concat(ph).map(function(p){return"<span>"+p[0]+"<em>"+p[1]+"</em></span>"}).join("");document.getElementById("mq").innerHTML=m;
+  // tabs
+  var tabs=document.querySelectorAll("[data-t]"),pans=document.querySelectorAll("[data-p]");
+  var reps=[["Warm","Sounds great — can’t wait to see you tonight!"],["Witty","Dinner? Say less. I’m already hungry."],["Direct","8:30 works. Send the location."]];
+  function chips(){document.getElementById("chips").innerHTML=reps.map(function(r){return'<div class="chip"><small>'+r[0]+"</small>"+r[1]+"</div>"}).join("")}
+  tabs.forEach(function(b){b.onclick=function(){tabs.forEach(function(x){x.setAttribute("aria-selected",x===b)});pans.forEach(function(p){p.hidden=p.dataset.p!==b.dataset.t});if(b.dataset.t==="2")chips()}});
+  // scroll-linked (transform/opacity only)
+  var dv=document.getElementById("device"),tick=false;
+  function upd(){tick=false;var vh=innerHeight;
+    if(!rm){var s=Math.min(scrollY/(vh*.6),1);dv.style.transform="scale("+(.9+.1*s)+") translateY("+(30-30*s)+"px)"}
+    var r=st.getBoundingClientRect(),p=(vh*.85-r.top)/(vh*.6+r.height*.5);p=Math.max(0,Math.min(1,p));var n=Math.round(p*sp.length);sp.forEach(function(w,i){w.classList.toggle("on",i<n)})}
+  addEventListener("scroll",function(){if(!tick){tick=true;requestAnimationFrame(upd)}},{passive:true});upd();
+})();
 </script>
 </body>
 </html>
