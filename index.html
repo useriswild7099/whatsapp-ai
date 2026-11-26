@@ -1302,7 +1302,7 @@
     const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: rawChatText, user: selectedUser })
+      body: JSON.stringify({ action: "analyze", text: rawChatText, user: selectedUser })
     });
     const data = await res.json();
     if (data.error) {
@@ -1729,6 +1729,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          action: "summarize",
           text: rawChatText,
           user: selectedUser,
           focus,
@@ -1781,7 +1782,7 @@
       const res = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: rawChatText, target_user: targetUser, relationship, ai_config: getAiConfigPayload() })
+        body: JSON.stringify({ action: "profile", text: rawChatText, target_user: targetUser, relationship, ai_config: getAiConfigPayload() })
       });
       const d = await res.json();
       if (d.error) throw new Error(d.error);
@@ -1832,6 +1833,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          action: "reply",
           text: rawChatText,
           my_name: myName,
           target_user: targetUser,

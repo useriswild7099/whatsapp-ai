@@ -23,7 +23,7 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            status, content_type, body = dispatch_request("GET", self.path)
+            status, content_type, body = dispatch_request("GET", self.path, headers=self.headers)
             self._send_result(status, content_type, body)
         except Exception:
             err = traceback.format_exc().encode("utf-8")
@@ -33,7 +33,7 @@ class handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length) if length > 0 else b""
-            status, content_type, resp = dispatch_request("POST", self.path, body)
+            status, content_type, resp = dispatch_request("POST", self.path, body, headers=self.headers)
             self._send_result(status, content_type, resp)
         except Exception:
             err = traceback.format_exc().encode("utf-8")
@@ -49,10 +49,16 @@ def app(environ, start_response):
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "/")
 
+        headers_dict = {}
+        for k, v in environ.items():
+            if k.startswith("HTTP_"):
+                headers_dict[k[5:].replace("_", "-").lower()] = str(v)
+
         # In Vercel rewrites, x-matched-path holds original request path
         matched = environ.get("HTTP_X_MATCHED_PATH") or environ.get("HTTP_X_VERCEL_FORWARDED_FOR")
         if matched and matched.startswith("/api/"):
             path = matched
+            headers_dict["x-matched-path"] = matched
 
         try:
             length = int(environ.get("CONTENT_LENGTH") or 0)
@@ -60,7 +66,7 @@ def app(environ, start_response):
             length = 0
         body_bytes = environ["wsgi.input"].read(length) if length > 0 else b""
 
-        status_code, content_type, resp_bytes = dispatch_request(method, path, body_bytes)
+        status_code, content_type, resp_bytes = dispatch_request(method, path, body_bytes, headers=headers_dict)
         status_text = {
             200: "200 OK",
             400: "400 Bad Request",

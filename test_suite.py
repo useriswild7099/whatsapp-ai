@@ -46,15 +46,40 @@ def run_tests():
     status, ctype, body = server.dispatch_request("GET", "/app")
     assert status == 200 and b"chatHeading" in body, f"GET /app failed: {status}"
 
-    # Test POST /api/analyze
+    # Test POST /api/analyze (direct)
     status, ctype, body = server.dispatch_request(
         "POST",
         "/api/analyze",
-        json.dumps({"text": EDGE_CHAT, "user": "Overall"}).encode("utf-8")
+        json.dumps({"action": "analyze", "text": EDGE_CHAT, "user": "Overall"}).encode("utf-8")
     )
     assert status == 200, f"POST /api/analyze failed: {status}, {body}"
     parsed = json.loads(body.decode("utf-8"))
     assert "stats" in parsed and parsed["stats"]["messages"] == 6
+
+    # Test POST /api/index (Vercel internal rewrite without header)
+    status, ctype, body = server.dispatch_request(
+        "POST",
+        "/api/index",
+        json.dumps({"action": "analyze", "text": EDGE_CHAT, "user": "Overall"}).encode("utf-8")
+    )
+    assert status == 200, f"POST /api/index failed: {status}, {body}"
+
+    # Test POST /api/index?action=analyze (Vercel query rewrite)
+    status, ctype, body = server.dispatch_request(
+        "POST",
+        "/api/index?action=analyze",
+        json.dumps({"text": EDGE_CHAT, "user": "Overall"}).encode("utf-8")
+    )
+    assert status == 200, f"POST /api/index?action=analyze failed: {status}, {body}"
+
+    # Test POST /api/index with x-matched-path header
+    status, ctype, body = server.dispatch_request(
+        "POST",
+        "/api/index",
+        json.dumps({"text": EDGE_CHAT, "user": "Overall"}).encode("utf-8"),
+        headers={"x-matched-path": "/api/analyze"}
+    )
+    assert status == 200, f"POST /api/index with header failed: {status}, {body}"
 
     # Test WSGI entrypoint in api/index.py
     environ = {
