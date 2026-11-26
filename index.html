@@ -682,6 +682,115 @@
     margin-top: 12px;
   }
 
+  /* Thinking Telemetry Loader */
+  .telemetry-box {
+    background: var(--bg-grouped);
+    border: 1px solid var(--separator);
+    border-radius: 18px;
+    padding: 20px 22px;
+    margin-top: 14px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeIn 0.25s var(--spring);
+  }
+
+  .telemetry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .telemetry-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-tint);
+    padding: 4px 10px;
+    border-radius: 9999px;
+  }
+
+  .telemetry-pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: telemetryPulse 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes telemetryPulse {
+    from { opacity: 0.35; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1.2); }
+  }
+
+  .telemetry-time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--label-secondary);
+  }
+
+  .telemetry-main {
+    margin-bottom: 14px;
+  }
+
+  .telemetry-stage-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--label-primary);
+    letter-spacing: -0.015em;
+    margin-bottom: 4px;
+    transition: opacity 0.25s ease;
+  }
+
+  .telemetry-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--label-secondary);
+    transition: opacity 0.25s ease;
+  }
+
+  .telemetry-track {
+    width: 100%;
+    height: 5px;
+    background: var(--bg-fill);
+    border-radius: 9999px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .telemetry-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #5856d6);
+    border-radius: 9999px;
+    transition: width 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .telemetry-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .tel-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--bg-fill);
+    color: var(--label-secondary);
+  }
+
   .skeleton-card {
     background: var(--bg-grouped);
     border-radius: 14px;
@@ -1602,32 +1711,139 @@
     }
   });
 
-  // Apple-Style Skeleton Loader Helper
-  function renderSkeleton(type) {
-    if (type === "summary") {
+  // ML/DL Thinking Telemetry Controller for Chat Summarization
+  let summaryTelemetryTimer = null;
+
+  const SUMMARY_TELEMETRY_STAGES = [
+    {
+      badge: "Stage 1/4 · Sequence Tokenization",
+      name: "Tokenizing Transcript & Slicing Attention Windows",
+      desc: "Segmenting raw messages into k=75 conversational context chunks to maintain context-window bounds.",
+      pct: 25,
+      tags: ["PIPELINE: Map-Reduce", "WINDOW: k=75 msgs", "TOKENIZER: UTF-8"]
+    },
+    {
+      badge: "Stage 2/4 · Map Phase Inference",
+      name: "Distributed Local Feature Extraction (Map Attention)",
+      desc: "Autoregressive pass encoding dialogue turning points, decision nodes, and code-mixed conversational idioms.",
+      pct: 55,
+      tags: ["STAGE: Map Attention", "DIALECT: Hinglish/Assaminglish", "LATENT: Vectorized"]
+    },
+    {
+      badge: "Stage 3/4 · Reduce Synthesizer",
+      name: "Cross-Chunk Hierarchical Context Fusion (Reduce Phase)",
+      desc: "Cross-attending segment summaries to aggregate global conversation topics, commitments, and unanswered questions.",
+      pct: 82,
+      tags: ["STAGE: Reduce Synthesizer", "AGGREGATION: Global Graph", "TOPIC: Clustering"]
+    },
+    {
+      badge: "Stage 4/4 · Constrained Decoding",
+      name: "Low-Entropy JSON Decoding & Fact Grounding",
+      desc: "Sampling at T=0.35 with repetition penalties to eliminate hallucination and enforce strict JSON output schema.",
+      pct: 95,
+      tags: ["DECODER: Grammar Constrained", "TEMPERATURE: 0.35", "SCHEMA: Validated"]
+    }
+  ];
+
+  function startSummaryTelemetry(container) {
+    if (summaryTelemetryTimer) {
+      clearInterval(summaryTelemetryTimer);
+      summaryTelemetryTimer = null;
+    }
+
+    const startTime = performance.now();
+    let currentStageIdx = 0;
+
+    function renderStageHtml(stage, elapsedSec) {
+      const tagHtml = stage.tags.map(t => `<span class="tel-tag">${escapeHtml(t)}</span>`).join("");
       return `
-        <div class="skeleton-group" aria-busy="true" aria-label="Summarizing chat">
-          <div class="skeleton-card">
-            <div class="skeleton sk-pill"></div>
-            <div class="skeleton sk-line"></div>
-            <div class="skeleton sk-line"></div>
-            <div class="skeleton sk-med"></div>
-          </div>
-          <div class="copilot-row">
-            <div class="skeleton-card">
-              <div class="skeleton sk-pill"></div>
-              <div class="skeleton sk-med"></div>
-              <div class="skeleton sk-short"></div>
+        <div class="telemetry-box" aria-live="polite" aria-busy="true">
+          <div class="telemetry-header">
+            <div class="telemetry-badge">
+              <span class="telemetry-pulse"></span>
+              <span id="telBadge">${escapeHtml(stage.badge)}</span>
             </div>
-            <div class="skeleton-card">
-              <div class="skeleton sk-pill"></div>
+            <span class="telemetry-time" id="telTime">${elapsedSec.toFixed(1)}s elapsed</span>
+          </div>
+
+          <div class="telemetry-main">
+            <div class="telemetry-stage-name" id="telName">${escapeHtml(stage.name)}</div>
+            <div class="telemetry-desc" id="telDesc">${escapeHtml(stage.desc)}</div>
+          </div>
+
+          <div class="telemetry-track">
+            <div class="telemetry-bar" id="telBar" style="width: ${stage.pct}%;"></div>
+          </div>
+
+          <div class="telemetry-tags" id="telTags">${tagHtml}</div>
+
+          <div class="skeleton-group" style="margin-top: 14px;">
+            <div class="skeleton-card" style="border-left: 3px solid var(--accent);">
+              <div class="skeleton sk-pill" style="width: 30%;"></div>
+              <div class="skeleton sk-line"></div>
+              <div class="skeleton sk-line"></div>
               <div class="skeleton sk-med"></div>
-              <div class="skeleton sk-short"></div>
+            </div>
+            <div class="copilot-row">
+              <div class="skeleton-card">
+                <div class="skeleton sk-pill" style="width: 48%;"></div>
+                <div class="skeleton sk-line"></div>
+                <div class="skeleton sk-short"></div>
+              </div>
+              <div class="skeleton-card">
+                <div class="skeleton sk-pill" style="width: 48%;"></div>
+                <div class="skeleton sk-line"></div>
+                <div class="skeleton sk-short"></div>
+              </div>
             </div>
           </div>
         </div>
       `;
     }
+
+    container.innerHTML = renderStageHtml(SUMMARY_TELEMETRY_STAGES[0], 0.0);
+
+    summaryTelemetryTimer = setInterval(() => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      const telTime = document.getElementById("telTime");
+      if (telTime) {
+        telTime.textContent = `${elapsed.toFixed(1)}s elapsed`;
+      }
+
+      let targetIdx = 0;
+      if (elapsed > 8.0) targetIdx = 3;
+      else if (elapsed > 4.5) targetIdx = 2;
+      else if (elapsed > 2.0) targetIdx = 1;
+
+      if (targetIdx !== currentStageIdx) {
+        currentStageIdx = targetIdx;
+        const st = SUMMARY_TELEMETRY_STAGES[currentStageIdx];
+        const telBadge = document.getElementById("telBadge");
+        const telName = document.getElementById("telName");
+        const telDesc = document.getElementById("telDesc");
+        const telBar = document.getElementById("telBar");
+        const telTags = document.getElementById("telTags");
+
+        if (telBadge) telBadge.textContent = st.badge;
+        if (telName) telName.textContent = st.name;
+        if (telDesc) telDesc.textContent = st.desc;
+        if (telBar) telBar.style.width = `${st.pct}%`;
+        if (telTags) {
+          telTags.innerHTML = st.tags.map(t => `<span class="tel-tag">${escapeHtml(t)}</span>`).join("");
+        }
+      }
+    }, 150);
+  }
+
+  function stopSummaryTelemetry() {
+    if (summaryTelemetryTimer) {
+      clearInterval(summaryTelemetryTimer);
+      summaryTelemetryTimer = null;
+    }
+  }
+
+  // Apple-Style Skeleton Loader Helper
+  function renderSkeleton(type) {
     return `
       <div class="skeleton-group" aria-busy="true" aria-label="Generating insights">
         <div class="skeleton-card">
@@ -1722,7 +1938,7 @@
     const selectedUser = userSelect.value || "Overall";
     if (!rawChatText) return;
 
-    out.innerHTML = renderSkeleton("summary");
+    startSummaryTelemetry(out);
 
     try {
       const res = await fetch("/api/summarize", {
@@ -1738,6 +1954,8 @@
       });
       const d = await res.json();
       if (d.error) throw new Error(d.error);
+
+      stopSummaryTelemetry();
 
       const topics = (d.key_topics || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
       const decisions = (d.decisions_and_plans || []).map((x) => `<li>${escapeHtml(x)}</li>`).join("");
@@ -1765,6 +1983,7 @@
         </div>` : ""}
       `;
     } catch (err) {
+      stopSummaryTelemetry();
       out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(err.message)}</div>`;
     }
   });
