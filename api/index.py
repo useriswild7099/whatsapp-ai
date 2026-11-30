@@ -13,6 +13,7 @@ from server import dispatch_request
 
 class handler(BaseHTTPRequestHandler):
     """Vercel native Python serverless handler."""
+    target_action = None
 
     def _send_result(self, status, content_type, body):
         self.send_response(status)
@@ -23,7 +24,10 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            status, content_type, body = dispatch_request("GET", self.path, headers=self.headers)
+            req_path = self.path
+            if self.target_action and (req_path in ("/", "/api", "/api/index", "") or not req_path.startswith("/api/")):
+                req_path = f"/api/{self.target_action}"
+            status, content_type, body = dispatch_request("GET", req_path, headers=self.headers)
             self._send_result(status, content_type, body)
         except Exception:
             err = traceback.format_exc().encode("utf-8")
@@ -33,7 +37,10 @@ class handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length) if length > 0 else b""
-            status, content_type, resp = dispatch_request("POST", self.path, body, headers=self.headers)
+            req_path = self.path
+            if self.target_action and (req_path in ("/", "/api", "/api/index", "") or not req_path.startswith("/api/")):
+                req_path = f"/api/{self.target_action}"
+            status, content_type, resp = dispatch_request("POST", req_path, body, headers=self.headers)
             self._send_result(status, content_type, resp)
         except Exception:
             err = traceback.format_exc().encode("utf-8")
@@ -48,6 +55,13 @@ def app(environ, start_response):
     try:
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "/")
+        query_string = environ.get("QUERY_STRING", "")
+        if query_string:
+            path = f"{path}?{query_string}"
+
+        forced = environ.get("FORCED_ACTION")
+        if forced:
+            path = f"/api/{forced}"
 
         headers_dict = {}
         for k, v in environ.items():
@@ -57,7 +71,6 @@ def app(environ, start_response):
         # In Vercel rewrites, x-matched-path holds original request path
         matched = environ.get("HTTP_X_MATCHED_PATH") or environ.get("HTTP_X_VERCEL_FORWARDED_FOR")
         if matched and matched.startswith("/api/"):
-            path = matched
             headers_dict["x-matched-path"] = matched
 
         try:

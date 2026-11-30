@@ -189,26 +189,36 @@ def handle_summarize(payload):
 
 def dispatch_request(method, path, body_bytes=b"", headers=None):
     """Core request dispatcher used by both local HTTP server and Vercel serverless."""
-    clean_path = path.split("?")[0].rstrip("/")
+    raw_path = path.strip()
+    clean_path = raw_path.split("?")[0].rstrip("/")
     if not clean_path:
         clean_path = "/"
 
-    query_str = path.split("?", 1)[1] if "?" in path else ""
+    query_str = raw_path.split("?", 1)[1] if "?" in raw_path else ""
     query_params = dict(urllib.parse.parse_qsl(query_str)) if query_str else {}
 
     # Handle Vercel header rewrites (x-matched-path, x-vercel-matched-path)
     if headers:
         matched_header = headers.get("x-matched-path") or headers.get("x-vercel-matched-path")
-        if matched_header and matched_header.startswith("/api/"):
-            clean_path = matched_header.split("?")[0].rstrip("/")
+        if matched_header:
+            if "?" in matched_header:
+                m_path, m_qs = matched_header.split("?", 1)
+                query_params.update(dict(urllib.parse.parse_qsl(m_qs)))
+                matched_header = m_path
+            if matched_header.startswith("/api/"):
+                clean_path = matched_header.rstrip("/")
 
-    # If routed as /api/index or /api, resolve target action from query param or fallback
-    if clean_path in ("/api/index", "/api"):
+    # If routed as /api/index, /api, /api/index.py, resolve target action from query param or fallback
+    if clean_path in ("/api/index", "/api", "/api/index.py"):
         act = query_params.get("action") or query_params.get("route")
         if act:
             clean_path = f"/api/{act.lstrip('/')}"
         elif query_params.get("path"):
             clean_path = query_params["path"].split("?")[0].rstrip("/")
+
+    # Normalize paths like /analyze to /api/analyze
+    if clean_path in ("/analyze", "/profile", "/reply", "/summarize"):
+        clean_path = f"/api{clean_path}"
 
     if method == "GET":
         has_landing = os.path.exists(_asset_path("landing.html"))
@@ -235,12 +245,12 @@ def dispatch_request(method, path, body_bytes=b"", headers=None):
             err_json = json.dumps({"error": f"Invalid JSON payload: {e}"}).encode("utf-8")
             return 400, "application/json", err_json
 
-        # If clean_path is still /api/index, infer action from payload
-        if clean_path in ("/api/index", "/api"):
-            payload_action = payload.get("action")
-            if payload_action:
-                clean_path = f"/api/{payload_action.lstrip('/')}"
-            elif "my_name" in payload and "target_user" in payload:
+        # Robust action resolution from payload
+        payload_action = (payload.get("action") or "").lower().strip()
+        if payload_action:
+            clean_path = f"/api/{payload_action.lstrip('/')}"
+        elif clean_path in ("/api/index", "/api", "/api/index.py", "/", ""):
+            if "my_name" in payload and "target_user" in payload:
                 clean_path = "/api/reply"
             elif "target_user" in payload and "relationship" in payload:
                 clean_path = "/api/profile"

@@ -6,7 +6,7 @@
     { "source": "/api/(.*)", "destination": "/api/index?action=$1" }
   ],
   "functions": {
-    "api/index.py": {
+    "api/*.py": {
       "maxDuration": 60,
       "includeFiles": "stop_hinglish.txt,landing.html,index.html"
     }
