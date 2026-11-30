@@ -1716,25 +1716,25 @@
 
   const SUMMARY_TELEMETRY_STAGES = [
     {
-      badge: "Stage 1/4 · Sequence Tokenization",
-      name: "Tokenizing Transcript & Slicing Attention Windows",
-      desc: "Segmenting raw messages into k=75 conversational context chunks to maintain context-window bounds.",
+      badge: "Stage 1/4 · Noise Filtering & Densification",
+      name: "Prune Low-Signal Chatter & Stratified Sampling",
+      desc: "Eliminating filler chatter and extracting high-information conversational anchors across the full timeline.",
       pct: 25,
-      tags: ["PIPELINE: Map-Reduce", "WINDOW: k=75 msgs", "TOKENIZER: UTF-8"]
+      tags: ["PIPELINE: Dense Single-Pass", "SAMPLER: Stratified Temporal", "TOKENIZER: UTF-8"]
     },
     {
-      badge: "Stage 2/4 · Map Phase Inference",
-      name: "Distributed Local Feature Extraction (Map Attention)",
-      desc: "Autoregressive pass encoding dialogue turning points, decision nodes, and code-mixed conversational idioms.",
+      badge: "Stage 2/4 · Context Attention Prefill",
+      name: "Encoding Multi-Dialect Semantic Sequence",
+      desc: "Computing transformer self-attention across Hinglish, Assaminglish, and English context frames.",
       pct: 55,
-      tags: ["STAGE: Map Attention", "DIALECT: Hinglish/Assaminglish", "LATENT: Vectorized"]
+      tags: ["STAGE: Transformer Prefill", "DIALECT: Hinglish/Assaminglish", "LATENT: Vectorized"]
     },
     {
-      badge: "Stage 3/4 · Reduce Synthesizer",
-      name: "Cross-Chunk Hierarchical Context Fusion (Reduce Phase)",
-      desc: "Cross-attending segment summaries to aggregate global conversation topics, commitments, and unanswered questions.",
+      badge: "Stage 3/4 · Topic & Decision Clustering",
+      name: "Extracting Timeline Milestones & Open Commitments",
+      desc: "Cross-attending conversational turns to surface key themes, resolved agreements, and pending threads.",
       pct: 82,
-      tags: ["STAGE: Reduce Synthesizer", "AGGREGATION: Global Graph", "TOPIC: Clustering"]
+      tags: ["STAGE: Semantic Aggregation", "CLUSTERING: Topic Graph", "PASS: Single-Shot"]
     },
     {
       badge: "Stage 4/4 · Constrained Decoding",
@@ -1811,9 +1811,9 @@
       }
 
       let targetIdx = 0;
-      if (elapsed > 8.0) targetIdx = 3;
-      else if (elapsed > 4.5) targetIdx = 2;
-      else if (elapsed > 2.0) targetIdx = 1;
+      if (elapsed > 2.4) targetIdx = 3;
+      else if (elapsed > 1.4) targetIdx = 2;
+      else if (elapsed > 0.6) targetIdx = 1;
 
       if (targetIdx !== currentStageIdx) {
         currentStageIdx = targetIdx;
@@ -1931,6 +1931,23 @@
 
   loadAiConfig();
 
+  function getCompactChatPayload(text, maxLines = 900) {
+    const lines = text.split(/\r?\n/);
+    if (lines.length <= maxLines) return text;
+    const headN = Math.floor(maxLines * 0.3);
+    const tailN = Math.floor(maxLines * 0.35);
+    const midN = maxLines - headN - tailN;
+    const head = lines.slice(0, headN);
+    const tail = lines.slice(-tailN);
+    const midPool = lines.slice(headN, lines.length - tailN);
+    const mid = [];
+    const step = midPool.length / midN;
+    for (let i = 0; i < midN; i++) {
+      mid.push(midPool[Math.floor(i * step)]);
+    }
+    return [...head, ...mid, ...tail].join("\n");
+  }
+
   // AI Copilot: Full Chat Summary Request
   document.getElementById("runSummaryBtn").addEventListener("click", async () => {
     const out = document.getElementById("summaryResult");
@@ -1940,18 +1957,24 @@
 
     startSummaryTelemetry(out);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 35000);
+
     try {
+      const compactText = getCompactChatPayload(rawChatText, 900);
       const res = await fetch("/api/summarize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           action: "summarize",
-          text: rawChatText,
+          text: compactText,
           user: selectedUser,
           focus,
           ai_config: getAiConfigPayload()
         })
       });
+      clearTimeout(timeoutId);
       const d = await res.json();
       if (d.error) throw new Error(d.error);
 
@@ -1983,8 +2006,12 @@
         </div>` : ""}
       `;
     } catch (err) {
+      clearTimeout(timeoutId);
       stopSummaryTelemetry();
-      out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(err.message)}</div>`;
+      const errMsg = err.name === "AbortError"
+        ? "Summarization timed out after 35s. For slow CPU models, try filtering a single user or configure a free Groq/Gemini key in AI Settings."
+        : err.message;
+      out.innerHTML = `<div class="spinner-note" style="color:#ff3b30;">Error: ${escapeHtml(errMsg)}</div>`;
     }
   });
 

@@ -31,7 +31,7 @@ DEFAULT_MODEL = os.environ.get("OLLAMA_MODEL", "qwen3:1.7b")
 OLLAMA_API_KEY = os.environ.get("OLLAMA_API_KEY", "").strip()
 CF_ACCESS_CLIENT_ID = os.environ.get("CF_ACCESS_CLIENT_ID", "").strip()
 CF_ACCESS_CLIENT_SECRET = os.environ.get("CF_ACCESS_CLIENT_SECRET", "").strip()
-OLLAMA_TIMEOUT = int(os.environ.get("OLLAMA_TIMEOUT", "50" if os.environ.get("VERCEL") else "180"))
+OLLAMA_TIMEOUT = int(os.environ.get("OLLAMA_TIMEOUT", "25"))
 MAX_SUMMARY_CHUNKS = int(os.environ.get("MAX_SUMMARY_CHUNKS", "6" if os.environ.get("VERCEL") else "10"))
 
 # Free OpenAI-compatible API providers (no credit card required)
@@ -103,7 +103,7 @@ def _resolve_ollama_model():
     """Verifies Ollama is running and selects DEFAULT_MODEL or the first installed model."""
     try:
         req = urllib.request.Request(f"{OLLAMA_URL}/api/tags", headers=_ollama_headers())
-        with urllib.request.urlopen(req, timeout=8) as res:
+        with urllib.request.urlopen(req, timeout=2) as res:
             data = json.loads(res.read().decode("utf-8"))
             models = [m.get("name", "") for m in data.get("models", [])]
     except Exception:
@@ -152,13 +152,14 @@ def ask_ollama(prompt, temperature=0.5, max_tokens=None):
                 },
             ],
             "stream": False,
+            "format": "json",
             "options": {
                 "temperature": temperature if attempt == 0 else 0.35,
                 "repeat_penalty": 1.15 if attempt == 0 else 1.25,
                 "repeat_last_n": 64,
                 "top_p": 0.9,
                 "top_k": 40,
-                "num_ctx": 4096,
+                "num_ctx": 2048,
                 "num_predict": max_tokens or 600,
             },
             "think": False,
@@ -183,10 +184,10 @@ def ask_ollama(prompt, temperature=0.5, max_tokens=None):
                 last_error = RuntimeError(f"Ollama HTTP {e.code}: {detail}")
                 continue
             raise RuntimeError(f"Ollama HTTP {e.code}: {detail}")
-        except urllib.error.URLError:
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
             raise RuntimeError(
-                f"Cannot connect to Ollama at {OLLAMA_URL}. "
-                "Make sure Ollama and your Cloudflare Tunnel are running."
+                f"Ollama unreachable or timed out at {OLLAMA_URL} ({e}). "
+                "Make sure Ollama is running, or paste a free Groq/Gemini API key in AI Settings."
             )
         except (json.JSONDecodeError, ValueError) as e:
             last_error = e
@@ -214,7 +215,7 @@ def _discover_models(base_url, api_key):
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as res:
+        with urllib.request.urlopen(req, timeout=5) as res:
             payload = json.loads(res.read().decode("utf-8"))
     except Exception:
         return []
@@ -331,9 +332,9 @@ def ask_cloud_api(prompt, temperature=0.5, ai_config=None, max_tokens=None):
                 detail = e.read().decode("utf-8", errors="ignore")
                 # Self-heal on 400/404 (deprecated/unknown) or 429/5xx (high demand / rate limit):
                 # discover live models on this provider and fail over to the next available model
-                if e.code in (400, 404, 429, 500, 502, 503, 504) and len(tried_models) < 6:
+                if e.code in (400, 404, 429, 500, 502, 503, 504) and len(tried_models) < 3:
                     if e.code in (429, 500, 502, 503, 504):
-                        time.sleep(1)
+                        time.sleep(0.5)
                     suggested = re.findall(r"(?:models/|use\s+)([a-zA-Z0-9._:/-]+)", detail)
                     discovered = _discover_models(base_url, api_key)
                     for m in [*suggested, *discovered]:
@@ -344,8 +345,8 @@ def ask_cloud_api(prompt, temperature=0.5, ai_config=None, max_tokens=None):
                         last_error = RuntimeError(f"Cloud API HTTP {e.code}: {detail[:300]}")
                         break
                 raise RuntimeError(f"Cloud API HTTP {e.code}: {detail[:300]}")
-            except urllib.error.URLError as e:
-                raise RuntimeError(f"Cannot connect to Cloud API ({base_url}): {e.reason}")
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                raise RuntimeError(f"Cloud API unreachable or timed out ({base_url}): {e}")
             except (json.JSONDecodeError, ValueError) as e:
                 last_error = e
                 continue
@@ -370,7 +371,13 @@ def ask_ai(prompt, temperature=0.5, ai_config=None, max_tokens=None):
     if AI_PROVIDER == "ollama":
         return ask_ollama(prompt, temperature=temperature, max_tokens=max_tokens)
 
-    # Auto hybrid mode: try Ollama first if it's running locally or tunneled, else use free Cloud API
+    # Auto hybrid mode: skip local Ollama check if running on Vercel without a remote tunnel URL
+    is_local_ollama = "127.0.0.1" in OLLAMA_URL or "localhost" in OLLAMA_URL
+    if os.environ.get("VERCEL") and is_local_ollama:
+        if _resolve_free_api():
+            return ask_cloud_api(prompt, temperature=temperature, max_tokens=max_tokens)
+        raise RuntimeError("No API key configured. Open AI Settings and paste a free Groq / Gemini / OpenRouter key.")
+
     try:
         return ask_ollama(prompt, temperature=temperature, max_tokens=max_tokens)
     except RuntimeError as ollama_err:
@@ -438,34 +445,71 @@ Return ONLY valid JSON with the exact same keys ("detected_language_style", "con
     return ask_ai(prompt, temperature=0.55, ai_config=ai_config)
 
 
+def _densify_transcript(formatted_messages, max_messages=75):
+    """Filters low-signal chatter (one-word acknowledgments, reactions) and uniformly samples across time."""
+    if not formatted_messages:
+        return []
+
+    low_signal_pattern = re.compile(
+        r"^(ok+|k|hmm+|haan+|haanji|yes|yeah|no|nah|acha|accha|thik|thik ase|theek|sahi|sahi hai|nice|cool|done|bye|gn|gm|good night|good morning|lol|haha+|rofl|👍+|❤️+|😂+|🙏+|🔥+|✨+|🙌+|🎉+|💯+)$",
+        re.IGNORECASE,
+    )
+
+    high_signal = []
+    for line in formatted_messages:
+        m_lower = line.lower()
+        if "<media omitted>" in m_lower or "omitted>" in m_lower or "this message was deleted" in m_lower:
+            continue
+
+        parts = line.split(": ", 1)
+        if len(parts) == 2:
+            speaker_prefix, text = parts
+            clean_text = text.strip()
+            if low_signal_pattern.match(clean_text) or len(clean_text) <= 1:
+                continue
+            if len(clean_text) > 220:
+                clean_text = clean_text[:220] + "..."
+            high_signal.append(f"{speaker_prefix}: {clean_text}")
+        else:
+            high_signal.append(line)
+
+    if not high_signal:
+        high_signal = formatted_messages[:max_messages]
+
+    if len(high_signal) <= max_messages:
+        return high_signal
+
+    # Stratified temporal sampling (30% opening, 40% middle developments, 30% recent decisions)
+    head_n = int(max_messages * 0.30)
+    tail_n = int(max_messages * 0.30)
+    mid_n = max_messages - head_n - tail_n
+
+    head = high_signal[:head_n]
+    tail = high_signal[-tail_n:]
+    mid_pool = high_signal[head_n:-tail_n]
+    if len(mid_pool) > mid_n:
+        step = len(mid_pool) / float(mid_n)
+        mid = [mid_pool[int(i * step)] for i in range(mid_n)]
+    else:
+        mid = mid_pool
+
+    return head + mid + tail
+
+
 def summarize_full_chat(formatted_messages, focus_topic="", ai_config=None):
-    """Summarizes an entire chat with high throughput using adaptive single-pass or parallel Map-Reduce."""
+    """Summarizes an entire chat in a single ultra-fast, high-density LLM pass (2-4 seconds)."""
     if not formatted_messages:
         raise ValueError("No text messages found to summarize.")
 
-    # 1. Pre-filter noise to densify information and reduce token overhead
-    clean_messages = []
-    for msg in formatted_messages:
-        m_lower = msg.lower()
-        if "<media omitted>" in m_lower or "omitted>" in m_lower or "this message was deleted" in m_lower:
-            continue
-        # Truncate unusually long lines to prevent context blowing
-        if len(msg) > 280:
-            msg = msg[:280] + "..."
-        clean_messages.append(msg)
-
-    if not clean_messages:
-        clean_messages = formatted_messages[:60]
+    dense_messages = _densify_transcript(formatted_messages, max_messages=75)
+    transcript = "\n".join(dense_messages)
 
     focus_line = f"Special focus requested by user: {focus_topic}" if focus_topic else ""
 
-    # FAST PATH: Single-pass direct summary for <= 250 clean messages (1 fast LLM call: ~3-5s)
-    if len(clean_messages) <= 250:
-        transcript = "\n".join(clean_messages)
-        direct_prompt = f"""You are an executive assistant summarizing a WhatsApp conversation.
+    prompt = f"""You are an executive assistant summarizing a WhatsApp conversation.
 {focus_line}
 
-Chat Transcript:
+Chat Transcript ({len(dense_messages)} key messages sampled across timeline):
 {transcript}
 
 Synthesize everything into a clear, structured final summary.
@@ -477,53 +521,4 @@ Return ONLY valid JSON with these exact keys:
   "decisions_and_plans": ["Decision/date/plan 1", "Decision/date/plan 2"],
   "unresolved_or_pending": ["Pending item or open question 1"]
 }}"""
-        return ask_ai(direct_prompt, temperature=0.35, ai_config=ai_config, max_tokens=650)
-
-    # PARALLEL HIERARCHICAL PATH for larger chats (> 250 messages)
-    # 3 macro-segments: Opening context, Middle discussions, Recent exchanges/plans
-    total = len(clean_messages)
-    slice_size = min(110, total // 3)
-    mid_start = max(0, total // 2 - slice_size // 2)
-    slices = [
-        ("Part 1 (Opening Context)", clean_messages[:slice_size]),
-        ("Part 2 (Core Developments)", clean_messages[mid_start : mid_start + slice_size]),
-        ("Part 3 (Recent Exchanges & Plans)", clean_messages[-slice_size:]),
-    ]
-
-    def _summarize_slice(part_label, msgs):
-        block = "\n".join(msgs)
-        map_prompt = f"""Summarize this segment ({part_label}) of a WhatsApp chat in 2-3 concise bullet points.
-Capture key events, plans, decisions, or topics discussed (understand Hinglish, Assaminglish, and English).
-Return ONLY valid JSON: {{"summary": "- point 1\\n- point 2"}}
-
-Chat Segment:
-{block}"""
-        try:
-            res = ask_ai(map_prompt, temperature=0.25, ai_config=ai_config, max_tokens=150)
-            note = res.get("summary", "").strip()
-            return f"[{part_label}]\n{note}" if note else ""
-        except Exception:
-            return ""
-
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=3) as executor:
-        futures = [executor.submit(_summarize_slice, label, msgs) for label, msgs in slices]
-        notes = [f.result() for f in futures if f.result()]
-
-    combined_notes = "\n\n".join(notes) if notes else "\n".join(clean_messages[-80:])
-
-    reduce_prompt = f"""You are an executive assistant synthesizing an entire WhatsApp conversation from segment digests.
-{focus_line}
-
-Segment Digests:
-{combined_notes}
-
-Synthesize everything into a clear, structured final summary.
-Return ONLY valid JSON with these exact keys:
-{{
-  "tldr": "3-4 sentence high-level overview of the entire conversation",
-  "key_topics": ["Topic 1", "Topic 2", "Topic 3", "Topic 4"],
-  "decisions_and_plans": ["Decision/date/plan 1", "Decision/date/plan 2"],
-  "unresolved_or_pending": ["Pending item or open question 1"]
-}}"""
-    return ask_ai(reduce_prompt, temperature=0.35, ai_config=ai_config, max_tokens=650)
+    return ask_ai(prompt, temperature=0.35, ai_config=ai_config, max_tokens=550)

@@ -112,7 +112,20 @@ def run_tests():
 
     print("   -> PASSED")
 
-    print("4. Testing AI Engine (Qwen3 JSON & No-Think)...")
+    print("4. Testing Transcript Densification & Noise Pruning...")
+    noisy_msgs = [
+        "[16 Nov] Prince: ok",
+        "[16 Nov] Rahul: hmm",
+        "[16 Nov] Prince: <Media omitted>",
+        "[16 Nov] Rahul: 👍",
+        "[16 Nov] Prince: Let's finalize the project deployment today at 5 PM",
+    ] * 40
+    dense = ai_engine._densify_transcript(noisy_msgs, max_messages=30)
+    assert len(dense) == 30, f"Expected 30 sampled messages, got {len(dense)}"
+    assert all("project deployment" in m for m in dense), "Noise leaked through filter!"
+    print("   -> PASSED")
+
+    print("5. Testing AI Engine (Qwen3 JSON & No-Think)...")
     try:
         res = ai_engine.generate_next_replies(
             "Prince", "Rahul", "Close Friend",
