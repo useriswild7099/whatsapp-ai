@@ -127,7 +127,7 @@ def _resolve_ollama_model():
     return models[0]
 
 
-def ask_ollama(prompt, temperature=0.5):
+def ask_ollama(prompt, temperature=0.5, max_tokens=None):
     """Sends a local generation request to Ollama with repetition guards and automatic retry."""
     model = _resolve_ollama_model()
     last_error = None
@@ -159,7 +159,7 @@ def ask_ollama(prompt, temperature=0.5):
                 "top_p": 0.9,
                 "top_k": 40,
                 "num_ctx": 4096,
-                "num_predict": 600,
+                "num_predict": max_tokens or 600,
             },
             "think": False,
         }).encode("utf-8")
@@ -271,7 +271,7 @@ def _resolve_free_api(ai_config=None):
     return None
 
 
-def ask_cloud_api(prompt, temperature=0.5, ai_config=None):
+def ask_cloud_api(prompt, temperature=0.5, ai_config=None, max_tokens=None):
     """Calls any OpenAI-compatible API with automatic live model discovery if a model is 404/deprecated."""
     resolved = _resolve_free_api(ai_config=ai_config)
     if not resolved:
@@ -307,7 +307,7 @@ def ask_cloud_api(prompt, temperature=0.5, ai_config=None):
                     {"role": "user", "content": current_prompt},
                 ],
                 "temperature": temperature if attempt == 0 else 0.35,
-                "max_tokens": 700,
+                "max_tokens": max_tokens or 700,
             }).encode("utf-8")
 
             req = urllib.request.Request(
@@ -353,29 +353,29 @@ def ask_cloud_api(prompt, temperature=0.5, ai_config=None):
     raise ValueError(f"Cloud API failed after trying models {tried_models}: {last_error}")
 
 
-def ask_ai(prompt, temperature=0.5, ai_config=None):
+def ask_ai(prompt, temperature=0.5, ai_config=None, max_tokens=None):
     """Hybrid router: uses user's BYOK API key if provided, else local/tunneled Ollama, else server free Cloud API."""
     if ai_config and (ai_config.get("api_key") or "").strip():
         try:
-            return ask_cloud_api(prompt, temperature=temperature, ai_config=ai_config)
+            return ask_cloud_api(prompt, temperature=temperature, ai_config=ai_config, max_tokens=max_tokens)
         except Exception as api_err:
             if AI_PROVIDER == "auto":
                 try:
-                    return ask_ollama(prompt, temperature=temperature)
+                    return ask_ollama(prompt, temperature=temperature, max_tokens=max_tokens)
                 except Exception:
                     pass
             raise api_err
     if AI_PROVIDER == "api":
-        return ask_cloud_api(prompt, temperature=temperature)
+        return ask_cloud_api(prompt, temperature=temperature, max_tokens=max_tokens)
     if AI_PROVIDER == "ollama":
-        return ask_ollama(prompt, temperature=temperature)
+        return ask_ollama(prompt, temperature=temperature, max_tokens=max_tokens)
 
     # Auto hybrid mode: try Ollama first if it's running locally or tunneled, else use free Cloud API
     try:
-        return ask_ollama(prompt, temperature=temperature)
+        return ask_ollama(prompt, temperature=temperature, max_tokens=max_tokens)
     except RuntimeError as ollama_err:
         if _resolve_free_api():
-            return ask_cloud_api(prompt, temperature=temperature)
+            return ask_cloud_api(prompt, temperature=temperature, max_tokens=max_tokens)
         raise RuntimeError(
             f"{ollama_err} Or paste a free Groq / Gemini / OpenRouter API key in AI Settings."
         )
@@ -439,41 +439,83 @@ Return ONLY valid JSON with the exact same keys ("detected_language_style", "con
 
 
 def summarize_full_chat(formatted_messages, focus_topic="", ai_config=None):
-    """Summarizes an entire chat locally using Map-Reduce chunking."""
+    """Summarizes an entire chat with high throughput using adaptive single-pass or parallel Map-Reduce."""
     if not formatted_messages:
         raise ValueError("No text messages found to summarize.")
 
-    chunk_size = 75
-    chunks = [
-        formatted_messages[i : i + chunk_size]
-        for i in range(0, len(formatted_messages), chunk_size)
+    # 1. Pre-filter noise to densify information and reduce token overhead
+    clean_messages = []
+    for msg in formatted_messages:
+        m_lower = msg.lower()
+        if "<media omitted>" in m_lower or "omitted>" in m_lower or "this message was deleted" in m_lower:
+            continue
+        # Truncate unusually long lines to prevent context blowing
+        if len(msg) > 280:
+            msg = msg[:280] + "..."
+        clean_messages.append(msg)
+
+    if not clean_messages:
+        clean_messages = formatted_messages[:60]
+
+    focus_line = f"Special focus requested by user: {focus_topic}" if focus_topic else ""
+
+    # FAST PATH: Single-pass direct summary for <= 250 clean messages (1 fast LLM call: ~3-5s)
+    if len(clean_messages) <= 250:
+        transcript = "\n".join(clean_messages)
+        direct_prompt = f"""You are an executive assistant summarizing a WhatsApp conversation.
+{focus_line}
+
+Chat Transcript:
+{transcript}
+
+Synthesize everything into a clear, structured final summary.
+Understand Hinglish, Assaminglish, and English naturally.
+Return ONLY valid JSON with these exact keys:
+{{
+  "tldr": "3-4 sentence high-level overview of the entire conversation",
+  "key_topics": ["Topic 1", "Topic 2", "Topic 3", "Topic 4"],
+  "decisions_and_plans": ["Decision/date/plan 1", "Decision/date/plan 2"],
+  "unresolved_or_pending": ["Pending item or open question 1"]
+}}"""
+        return ask_ai(direct_prompt, temperature=0.35, ai_config=ai_config, max_tokens=650)
+
+    # PARALLEL HIERARCHICAL PATH for larger chats (> 250 messages)
+    # 3 macro-segments: Opening context, Middle discussions, Recent exchanges/plans
+    total = len(clean_messages)
+    slice_size = min(110, total // 3)
+    mid_start = max(0, total // 2 - slice_size // 2)
+    slices = [
+        ("Part 1 (Opening Context)", clean_messages[:slice_size]),
+        ("Part 2 (Core Developments)", clean_messages[mid_start : mid_start + slice_size]),
+        ("Part 3 (Recent Exchanges & Plans)", clean_messages[-slice_size:]),
     ]
 
-    if len(chunks) > MAX_SUMMARY_CHUNKS:
-        step = len(chunks) / float(MAX_SUMMARY_CHUNKS)
-        chunks = [chunks[int(i * step)] for i in range(MAX_SUMMARY_CHUNKS)]
-
-    chunk_notes = []
-    for idx, chunk in enumerate(chunks, start=1):
-        block = "\n".join(chunk)
-        map_prompt = f"""Summarize this segment (Part {idx}/{len(chunks)}) of a WhatsApp chat in 2-3 concise bullet points.
+    def _summarize_slice(part_label, msgs):
+        block = "\n".join(msgs)
+        map_prompt = f"""Summarize this segment ({part_label}) of a WhatsApp chat in 2-3 concise bullet points.
 Capture key events, plans, decisions, or topics discussed (understand Hinglish, Assaminglish, and English).
 Return ONLY valid JSON: {{"summary": "- point 1\\n- point 2"}}
 
 Chat Segment:
 {block}"""
-        res = ask_ai(map_prompt, temperature=0.3, ai_config=ai_config)
-        note = res.get("summary", "").strip()
-        if note:
-            chunk_notes.append(f"[Part {idx}] {note}")
+        try:
+            res = ask_ai(map_prompt, temperature=0.25, ai_config=ai_config, max_tokens=150)
+            note = res.get("summary", "").strip()
+            return f"[{part_label}]\n{note}" if note else ""
+        except Exception:
+            return ""
 
-    combined_notes = "\n".join(chunk_notes)
-    focus_line = f"Special focus requested by user: {focus_topic}" if focus_topic else ""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = [executor.submit(_summarize_slice, label, msgs) for label, msgs in slices]
+        notes = [f.result() for f in futures if f.result()]
 
-    reduce_prompt = f"""You are an executive assistant summarizing an entire WhatsApp conversation from start to finish.
+    combined_notes = "\n\n".join(notes) if notes else "\n".join(clean_messages[-80:])
+
+    reduce_prompt = f"""You are an executive assistant synthesizing an entire WhatsApp conversation from segment digests.
 {focus_line}
 
-Chronological Segment Summaries:
+Segment Digests:
 {combined_notes}
 
 Synthesize everything into a clear, structured final summary.
@@ -484,4 +526,4 @@ Return ONLY valid JSON with these exact keys:
   "decisions_and_plans": ["Decision/date/plan 1", "Decision/date/plan 2"],
   "unresolved_or_pending": ["Pending item or open question 1"]
 }}"""
-    return ask_ai(reduce_prompt, temperature=0.35, ai_config=ai_config)
+    return ask_ai(reduce_prompt, temperature=0.35, ai_config=ai_config, max_tokens=650)
